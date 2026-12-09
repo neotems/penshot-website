@@ -4,6 +4,13 @@
 // and are drawn here on the client. A <div> wrapper is used instead of <pre>
 // because the theme's Pre component swallows raw <pre> elements.
 
+// Mermaid's tooltip handlers call selection.transition(), which only exists
+// after d3-transition patches d3-selection. The d3 umbrella declares
+// sideEffects:false, so webpack tree-shakes that patch away and hovering a
+// node throws "tooltipElem.transition is not a function". This side-effect
+// import (d3-transition declares sideEffects:true) restores it.
+import 'd3-transition';
+
 let mermaidLib = null;
 let lastTheme = null;
 let zoomViewer = null;
