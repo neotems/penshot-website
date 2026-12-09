@@ -560,7 +560,7 @@
   font-family: var(--font-mono);
   font-size: 11.5px;
   letter-spacing: 0.04em;
-  color: var(--muted-2);
+  color: var(--muted);
 }
 
 .penshot-home .tech-strip span::before {
@@ -727,7 +727,7 @@
   border: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: 10px;
-  color: var(--muted-2);
+  color: var(--muted);
 }
 
 /* --------------------------------------------------------------------------
@@ -1263,8 +1263,12 @@
 
 .penshot-home .code-panel__bar .bar-copy {
   margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #8b95a5;
   font-size: 10.5px;
+  cursor: pointer;
 }
 
 .penshot-home .code-panel__bar .bar-copy:hover {
@@ -1274,11 +1278,20 @@
 .penshot-home .code-panel pre {
   margin: 0;
   padding: 20px;
+  background: transparent;
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.8;
   color: #c6cedb;
+}
+
+.penshot-home .code-panel pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
 }
 
 .penshot-home .code-panel .c-key {
@@ -1692,6 +1705,106 @@ html[data-theme='dark'] .penshot-home .integration-tab[aria-selected='true'] .it
   border-color: rgba(255, 176, 32, 0.4);
   color: var(--amber);
 }
+
+/* Light theme: adapt the always-dark content blocks to a light surface */
+html[data-theme='light'] .penshot-home .bento-card--dark {
+  background: linear-gradient(150deg, #fff7e6, #fff1cf);
+  border-color: #f4dfae;
+  color: var(--ink);
+}
+
+html[data-theme='light'] .penshot-home .bento-card--dark p {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .bento-card--dark .bento-icon {
+  background: var(--paper);
+  border-color: #f4dfae;
+  color: var(--amber-strong);
+}
+
+html[data-theme='light'] .penshot-home .memory-row {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .memory-row b {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .memory-row:last-child {
+  border-color: rgba(255, 176, 32, 0.45);
+  background: rgba(255, 176, 32, 0.16);
+  color: var(--amber-deep);
+}
+
+html[data-theme='light'] .penshot-home .shot-board__code {
+  border-top-color: var(--line);
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+html[data-theme='light'] .penshot-home .shot-board__code .k {
+  color: var(--blue);
+}
+
+html[data-theme='light'] .penshot-home .shot-board__code .s {
+  color: #8a5a00;
+}
+
+html[data-theme='light'] .penshot-home .code-panel {
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+}
+
+html[data-theme='light'] .penshot-home .code-panel__bar {
+  border-bottom-color: var(--line);
+  background: var(--paper-2);
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .code-panel__bar .bar-copy {
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .code-panel__bar .bar-copy:hover {
+  color: var(--ink);
+}
+
+html[data-theme='light'] .penshot-home .code-panel pre {
+  color: var(--ink-2);
+}
+
+html[data-theme='light'] .penshot-home .code-panel .c-key {
+  color: var(--blue);
+}
+
+html[data-theme='light'] .penshot-home .code-panel .c-str {
+  color: #8a5a00;
+}
+
+html[data-theme='light'] .penshot-home .code-panel .c-com {
+  color: var(--muted-2);
+}
+
+html[data-theme='light'] .penshot-home .code-panel .c-num {
+  color: #b35200;
+}
+
+html[data-theme='light'] .penshot-home .code-panel .c-fn {
+  color: var(--green);
+}
+
+html[data-theme='light'] .penshot-home .code-panel__foot {
+  border-top-color: var(--line);
+  color: var(--muted);
+}
+
+html[data-theme='light'] .penshot-home .code-panel__foot a {
+  color: var(--amber-strong);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .penshot-home [data-reveal] {
     opacity: 1;
