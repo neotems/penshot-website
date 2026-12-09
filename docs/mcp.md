@@ -1,0 +1,290 @@
+---
+title: "MCP 服务"
+sidebar_label: "MCP 服务"
+description: "PenShot MCP Server 的七个工具契约、breakdown_script 参数 schema、stdio/HTTP 双传输、JSON-RPC 交互流程与 Claude Desktop、Cursor 客户端配置。"
+keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdio","HTTP","七个工具","asset_manifest","智能体工具"]
+---
+
+<p>MCP（Model Context Protocol）是连接大模型客户端与外部工具的开放协议。PenShot 提供 stdio 与 HTTP 两种 MCP 服务，把剧本分镜能力暴露为七个工具，客户端按“提交任务、轮询状态、获取结果”的顺序调用。</p>
+
+<h2>架构</h2>
+<p>两种服务共用 <code>PenshotFunction</code> 与任务池实现，七个工具的名称和用途一致；参数描述与部分返回字段存在差异，详见传输章节。stdio 服务由 <code>mcp_server.py</code> 手写 JSON-RPC 循环，HTTP 服务由 <code>mcp_http_server.py</code> 基于 FastAPI 暴露 <code>/tools/*</code> 路由。</p>
+
+<div class="mermaid">flowchart LR
+    C1["Claude Desktop / Cursor"] --&gt;|"stdio JSON-RPC"| S1["mcp_server.py"]
+    C2["HTTP 客户端"] --&gt;|"POST /tools/*"| S2["mcp_http_server.py"]
+    S1 --&gt; A["PenshotFunction"]
+    S2 --&gt; A
+    A --&gt; T["TaskFactory 任务池"]
+    T --&gt; W["分镜工作流"]
+    W --&gt; R["data.instructions"]</div>
+
+<p>一次完整调用包含握手、列工具、调用工具三个阶段。<code>initialize</code> 协商协议版本，<code>tools/list</code> 返回工具定义，<code>tools/call</code> 执行具体工具，执行结果统一序列化后放入 <code>content[0].text</code>。</p>
+
+<div class="mermaid">sequenceDiagram
+    participant C as MCP 客户端
+    participant S as MCP Server
+    participant A as PenshotFunction
+    participant T as 任务池
+    C-&gt;&gt;S: initialize
+    S--&gt;&gt;C: protocolVersion 0.1.0
+    C-&gt;&gt;S: tools/list
+    S--&gt;&gt;C: 七个工具定义
+    C-&gt;&gt;S: tools/call breakdown_script
+    S-&gt;&gt;A: breakdown_script_async()
+    A-&gt;&gt;T: 提交任务
+    T--&gt;&gt;A: task_id
+    A--&gt;&gt;S: task_id
+    S--&gt;&gt;C: content[0].text
+    loop 轮询
+        C-&gt;&gt;S: tools/call get_task_status
+        S--&gt;&gt;C: status / progress
+    end
+    C-&gt;&gt;S: tools/call get_task_result
+    S--&gt;&gt;C: data.instructions</div>
+
+<p>stdio 模式下，每个客户端各自拉起一个 Python 进程，任务池、并发计数与结果都只存在于该进程；客户端退出后进程结束，未完成的任务随之消失。HTTP 模式在一个进程内维护全局 agent，多个客户端共享同一任务池。内存模式下任务随进程存活；启用 Redis 时默认保留 24 小时，超过后查询返回 <code>not_found</code>。需要重启后恢复或跨进程共享时，应配置 Redis 并改用 REST 服务。</p>
+
+<h2>七个工具</h2>
+<table>
+<thead>
+<tr><th>工具</th><th>参数</th><th>返回</th></tr>
+</thead>
+<tbody>
+<tr><td><code>breakdown_script</code></td><td><code>script</code> 必填；<code>language</code> 默认 <code>zh</code>；<code>wait</code> 默认 <code>false</code>；<code>timeout</code> 默认 300 秒；<code>asset_manifest</code> 可选（仅 stdio）</td><td>异步返回 <code>task_id</code>、<code>status=pending</code> 与提示信息；同步返回任务结果</td></tr>
+<tr><td><code>get_task_status</code></td><td><code>task_id</code></td><td><code>status</code>、<code>progress</code>、<code>current_stage</code>、<code>stage_name</code>、<code>stages_progress</code></td></tr>
+<tr><td><code>get_task_result</code></td><td><code>task_id</code></td><td><code>task_id</code>、<code>success</code>、<code>status</code>、<code>data</code>、<code>error</code>、<code>processing_time_ms</code></td></tr>
+<tr><td><code>cancel_task</code></td><td><code>task_id</code></td><td><code>{task_id, cancelled}</code></td></tr>
+<tr><td><code>list_tasks</code></td><td><code>limit</code> 默认 20；HTTP 版另支持 <code>status_filter</code></td><td><code>total</code>、<code>limit</code>、<code>tasks</code>，任务项含状态、阶段与进度</td></tr>
+<tr><td><code>get_queue_status</code></td><td>无</td><td><code>queue_length</code>、<code>queue_waiting</code>、<code>active_tasks</code>、<code>max_concurrent</code>、<code>queue_usage_percent</code></td></tr>
+<tr><td><code>get_stats</code></td><td>无</td><td>提交、完成、失败、取消计数与队列快照</td></tr>
+</tbody>
+</table>
+<p>stdio 版 <code>breakdown_script</code> 接受五个键，其中 <code>asset_manifest</code> 用于回传下游生成的资产引用；HTTP 版请求模型只有 <code>script</code>、<code>language</code>、<code>wait</code>、<code>timeout</code>，需要资产回填时改用 SDK 或 REST。两者都不支持 SDK 中的 <code>script_id</code>、<code>style</code> 与 <code>priority</code>。异步调用立即返回任务号，同步调用在 <code>timeout</code> 内等待完整结果。</p>
+<p><code>language</code> 的解析在两种传输下不同：stdio 仅把字面量 <code>zh</code> 视为中文，其余值（包括 <code>中文</code>、<code>cn</code>）一律按英文处理；HTTP 使用 <code>ShotLanguage.from_string</code>，接受 <code>zh</code>、<code>中文</code>、<code>en</code>、<code>英文</code> 并忽略大小写，无法识别的值回退中文。跨传输复用时不要依赖同一个语言字符串。</p>
+<p><code>list_tasks</code> 的 <code>total</code> 是本次返回条数，不是任务总数。stdio 版只读取 <code>limit</code>，传入 <code>status_filter</code> 不会生效；HTTP 版才提供筛选。</p>
+
+<h2>调用示例</h2>
+<p>异步提交只需给出剧本与语言，返回的 <code>task_id</code> 用于后续查询。stdio 的响应文本是字符串化 JSON，需要再解析一次：</p>
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "breakdown_script",
+    "arguments": {
+      "script": "第一场 日 内 办公室",
+      "language": "zh",
+      "wait": false
+    }
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [{
+      "type": "text",
+      "text": "{\"task_id\": \"TSK202603282100504595\", \"status\": \"pending\", \"message\": \"任务已提交\"}"
+    }]
+  }
+}
+```
+
+<p>轮询时把工具名换成 <code>get_task_status</code>，参数只保留 <code>task_id</code>。响应中的 <code>status</code> 用于判断终态，<code>stage_name</code> 与 <code>progress</code> 用于展示，<code>stages_progress</code> 给出各阶段明细。</p>
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "get_task_status",
+    "arguments": {"task_id": "TSK202603282100504595"}
+  }
+}
+```
+
+<p><code>status</code> 为 <code>success</code> 时调用 <code>get_task_result</code>，结果位于 <code>data.instructions</code>，与 SDK、REST 的结构一致。同步调用把 <code>wait</code> 设为 <code>true</code> 并给出 <code>timeout</code>，响应直接包含 <code>data</code> 与 <code>error</code>；超时返回 <code>status=timeout</code>，后台任务仍会继续，可保留 <code>task_id</code> 改用轮询。</p>
+<p><code>data.instructions</code> 通常包含项目信息与片段数组，另含 <code>route_plan</code>、<code>asset_plan</code> 与 <code>asset_manifest</code>；<code>data</code> 顶层还提供 <code>audit_report</code>、<code>asset_generation</code> 与 <code>metadata.quality_gate</code>。需要稳定字段时应以 SDK 的 <code>PenshotResult.data</code> 为准，不要把展示用文案当作契约。</p>
+<p>需要固定角色外观时，先读取 <code>asset_plan</code> 生成资产，再以 <code>asset_manifest</code> 重新提交。stdio 工具支持该参数，HTTP 工具不支持，完整结构见<a href="/docs/integration">集成指南</a>的资产回填章节。</p>
+
+<h2>任务生命周期</h2>
+
+<div class="mermaid">flowchart LR
+    A["breakdown_script"] --&gt; B["task_id"]
+    B --&gt; C["get_task_status"]
+    C --&gt; D{"status"}
+    D --&gt;|"pending / processing"| C
+    D --&gt;|"success"| E["get_task_result"]
+    D --&gt;|"failed / cancelled / not_found"| F["停止并读取 error"]</div>
+
+<p>任务级终态为 <code>success</code>、<code>failed</code>、<code>cancelled</code>；<code>completed</code> 只出现在 <code>stages_progress</code> 的阶段状态里，不能用于判断任务结束。<code>not_found</code> 表示任务号不存在，常见于进程重启、跨进程未共享存储，或 Redis 模式下超过默认 24 小时保留期。成功结果位于 <code>data.instructions</code>，失败时读取 <code>error</code>；<code>data</code> 可能为空，不能只看 <code>success</code>。同步调用超时返回 <code>status=timeout</code>，后台任务不会因此终止，可继续用 <code>task_id</code> 轮询。轮询间隔建议 1 到 3 秒，过密只会增加空转。</p>
+
+<h2>stdio 传输</h2>
+<p>stdio 是桌面客户端的标准接入方式：客户端启动子进程，通过 stdin 逐行写入 JSON-RPC，通过 stdout 逐行读取响应。所有日志写入 stderr，stdout 只允许 JSON，任何多余的打印都会破坏协议流。</p>
+
+```bash
+# 默认并发 10、队列 1000
+python -m penshot.mcp_server
+
+# 调整并发与队列
+python -m penshot.mcp_server --max-concurrent 5 --queue-size 500
+```
+
+<table>
+<thead>
+<tr><th>JSON-RPC 方法</th><th>行为</th></tr>
+</thead>
+<tbody>
+<tr><td><code>initialize</code></td><td>返回 <code>protocolVersion 0.1.0</code>、<code>serverInfo</code>（<code>penshot-mcp-server</code> / <code>1.0.0</code>）与 <code>capabilities.tools</code></td></tr>
+<tr><td><code>tools/list</code></td><td>返回七个工具；<code>breakdown_script</code> 带显式 JSON Schema，其余六个的 <code>parameters</code> 为空对象</td></tr>
+<tr><td><code>tools/call</code></td><td>按 <code>name</code> 调用工具，结果写入 <code>result.content[0].text</code></td></tr>
+</tbody>
+</table>
+<p>服务只实现这三个方法。<code>notifications/initialized</code> 等通知与其他方法一律返回 <code>-32601</code>；resources、prompts 与订阅能力不可用。<code>breakdown_script</code> 的参数可从协议层获知，其余六个工具的参数 schema 为空，客户端需要自行约定参数名，或改用 HTTP 版联调。</p>
+<p>协议按行分帧：一行一个 JSON 对象，请求 <code>id</code> 原样回填，客户端按 <code>id</code> 匹配响应。服务不会强制先执行 <code>initialize</code>，直接发送 <code>tools/call</code> 也能得到结果，但标准客户端仍会先握手。stdin 关闭时循环退出，进程结束；需要常驻时应由客户端或进程管理器负责重启。</p>
+
+<h2>HTTP 传输</h2>
+<p>HTTP 服务用于本机联调，监听 <code>127.0.0.1:8000</code>，与 REST 服务默认端口相同，二者不要同时启动。它不是 MCP 标准的 SSE 或 Streamable HTTP 传输，而是 FastAPI 的 REST 封装，MCP 协议客户端无法直连，只可用普通 HTTP 请求调用。</p>
+
+```bash
+python -m penshot.mcp_http_server
+```
+
+<table>
+<thead>
+<tr><th>方法</th><th>端点</th><th>说明</th></tr>
+</thead>
+<tbody>
+<tr><td>GET</td><td><code>/</code></td><td>服务名称、版本与端点清单</td></tr>
+<tr><td>GET</td><td><code>/tools</code></td><td>七个工具及参数说明</td></tr>
+<tr><td>POST</td><td><code>/tools/breakdown_script</code></td><td>请求体为 <code>script</code>、<code>language</code>、<code>wait</code>、<code>timeout</code>，无 <code>asset_manifest</code></td></tr>
+<tr><td>POST</td><td><code>/tools/get_task_status</code></td><td>查询状态，任务不存在返回 404</td></tr>
+<tr><td>POST</td><td><code>/tools/get_task_result</code></td><td>获取结果，任务不存在返回 404</td></tr>
+<tr><td>POST</td><td><code>/tools/cancel_task</code></td><td>取消任务，返回 <code>cancelled</code></td></tr>
+<tr><td>POST</td><td><code>/tools/list_tasks</code></td><td>支持 <code>status_filter</code> 与 <code>limit</code></td></tr>
+<tr><td>GET</td><td><code>/tools/queue_status</code></td><td>队列状态</td></tr>
+<tr><td>GET</td><td><code>/tools/stats</code></td><td>统计信息</td></tr>
+</tbody>
+</table>
+<p><code>GET /tools</code> 的参数说明是扁平的 <code>name -&gt; 描述</code> 映射，并非标准 JSON Schema。任务不存在时，状态与结果接口返回 404；<code>breakdown_script</code> 内部异常统一转成 500。<code>list_tasks</code> 的 <code>status_filter</code> 枚举包含 <code>completed</code>，但任务状态中不存在该值，按成功筛选应使用 <code>success</code>。CORS 默认全放开，仅供本地使用。</p>
+
+```bash
+curl -s http://127.0.0.1:8000/tools
+
+curl -s -X POST http://127.0.0.1:8000/tools/breakdown_script \
+  -H "Content-Type: application/json" \
+  -d '{"script":"第一场 日 内 办公室","language":"zh","wait":false}'
+```
+
+<p>HTTP 版返回普通 JSON，没有 <code>content[0].text</code> 包装；异步响应带有 <code>success=true</code>，它只表示请求被接受，不代表分镜已经完成，判断进度仍以 <code>status</code> 为准。</p>
+
+<div class="mermaid">flowchart TB
+    A["使用场景"] --&gt; B{"桌面客户端?"}
+    B --&gt;|"是"| C["stdio&lt;br/&gt;python -m penshot.mcp_server"]
+    B --&gt;|"否"| D["本机 HTTP 联调&lt;br/&gt;python -m penshot.mcp_http_server"]
+    C --&gt; E["空参数 schema&lt;br/&gt;三个 JSON-RPC 方法"]
+    D --&gt; F["参数说明映射&lt;br/&gt;FastAPI /tools/*"]</div>
+
+<h2>服务配置</h2>
+<p>两个服务启动时都会创建 <code>PenshotFunction</code>。stdio 由 <code>--max-concurrent</code> 与 <code>--queue-size</code> 控制并发和队列，默认 10 与 1000；HTTP 使用 <code>create_penshot_agent()</code> 的默认值。模型配置从环境变量或 <code>.env</code> 读取，至少需要 LLM 与嵌入模型两组键。</p>
+
+```ini
+PENSHOT_LLM__DEFAULT__BASE_URL=https://api.openai.com/v1
+PENSHOT_LLM__DEFAULT__API_KEY=sk-xxxxxxxx
+PENSHOT_LLM__DEFAULT__MODEL_NAME=gpt-4o
+
+PENSHOT_EMBED__DEFAULT__BASE_URL=https://api.openai.com/v1
+PENSHOT_EMBED__DEFAULT__API_KEY=sk-xxxxxxxx
+PENSHOT_EMBED__DEFAULT__MODEL_NAME=text-embedding-v4
+PENSHOT_EMBED__DEFAULT__DIMENSIONS=1536
+```
+
+<p>多进程部署时需配置 Redis 共享任务状态，否则一个进程创建的任务在另一个进程中会返回 <code>not_found</code>；单进程可以省略。队列满时提交会被拒绝，任务可能停留在 <code>pending</code>，错误只写入日志；应监控 <code>queue_usage_percent</code>，或调大 <code>--queue-size</code> 后重启。</p>
+<p>配置从系统环境变量与 <code>.env</code> 合并读取，<code>.env</code> 会在当前工作目录、上级目录与用户配置目录中查找。模型供应商、超时与重试等字段都可通过 <code>PENSHOT_LLM__DEFAULT__*</code>、<code>PENSHOT_EMBED__DEFAULT__*</code> 覆盖。Redis 可只设置 <code>PENSHOT_REDIS_URL</code>，也可拆成 <code>PENSHOT_REDIS_HOST</code>、<code>PENSHOT_REDIS_PORT</code> 与 <code>PENSHOT_REDIS_DB</code>。</p>
+
+<h2>客户端配置</h2>
+<p>Claude Desktop 的配置文件位于 macOS 的 <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> 或 Windows 的 <code>%APPDATA%\Claude\claude_desktop_config.json</code>；Cursor 使用 <code>~/.cursor/mcp.json</code> 或项目内的 <code>.cursor/mcp.json</code>。两者都使用 <code>mcpServers</code> 结构。</p>
+
+```json
+{
+  "mcpServers": {
+    "penshot": {
+      "command": "/path/to/venv/bin/python",
+      "args": [
+        "-m", "penshot.mcp_server",
+        "--max-concurrent", "10",
+        "--queue-size", "1000"
+      ],
+      "env": {
+        "PENSHOT_LLM__DEFAULT__BASE_URL": "https://api.openai.com/v1",
+        "PENSHOT_LLM__DEFAULT__API_KEY": "sk-xxxxxxxx",
+        "PENSHOT_LLM__DEFAULT__MODEL_NAME": "gpt-4o"
+      }
+    }
+  }
+}
+```
+
+<p><code>command</code> 建议填写虚拟环境解释器的绝对路径，避免客户端启动时找不到 <code>penshot</code>。密钥放在 <code>env</code> 中可避开工作目录不确定的问题；若依赖 <code>.env</code>，需确保客户端启动目录就是仓库根目录。修改配置后重启客户端。</p>
+<p>Cursor 的项目级配置会随仓库分发，写入密钥前应确认该文件已被版本控制忽略；团队共享时更适合使用用户级配置或系统环境变量。Windows 下把示例中的解释器路径换成 <code>C:\\path\\to\\venv\\Scripts\\python.exe</code>，JSON 中的反斜杠需写成两个。</p>
+<p>在 bash 或 Git Bash 中可先用一行请求验证握手：</p>
+
+```text
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | python -m penshot.mcp_server
+```
+
+<p>返回 <code>protocolVersion</code> 为 <code>0.1.0</code>、<code>serverInfo.name</code> 为 <code>penshot-mcp-server</code> 即表示进程与依赖正常。</p>
+
+<h2>错误与排查</h2>
+
+<div class="mermaid">flowchart LR
+    A["读取一行输入"] --&gt; B{"JSON 可解析?"}
+    B --&gt;|"否"| C["写入 stderr&lt;br/&gt;stdout 不返回"]
+    B --&gt;|"是"| D{"方法或工具存在?"}
+    D --&gt;|"否"| E["-32601"]
+    D --&gt;|"是"| F{"handler 抛异常?"}
+    F --&gt;|"是"| G["-32000 + 异常消息"]
+    F --&gt;|"否"| H["result.content[0].text"]</div>
+
+<table>
+<thead>
+<tr><th>错误码或状态</th><th>含义</th><th>处理</th></tr>
+</thead>
+<tbody>
+<tr><td><code>-32000</code></td><td>工具 handler 抛出异常，如缺少 <code>script</code> 或 <code>task_id</code></td><td>读取 stderr 日志与异常消息</td></tr>
+<tr><td><code>-32601</code></td><td>方法或工具不存在，通知类消息也归入此类</td><td>核对三个方法与七个工具名</td></tr>
+<tr><td>无响应</td><td>输入不是合法 JSON，或 stdout 被日志污染</td><td>检查 stderr 与第三方打印</td></tr>
+<tr><td>HTTP 404</td><td>任务号不存在</td><td>确认任务由同一进程创建且未过期</td></tr>
+<tr><td>HTTP 422</td><td>请求体字段缺失或类型错误</td><td>对照请求模型修正</td></tr>
+<tr><td>HTTP 500</td><td>工具执行异常，HTTP 版统一包装为 500</td><td>查看响应 <code>detail</code> 与服务日志</td></tr>
+</tbody>
+</table>
+<p>排查顺序：先确认进程能启动，再确认 <code>initialize</code> 有响应，然后检查 <code>tools/list</code> 是否返回七个工具，最后单独调用 <code>get_queue_status</code>。只有某个工具失败时，通常是参数缺失或后台任务失败；所有工具都失败时，优先检查 stdout 污染与解释器环境。</p>
+<table>
+<thead>
+<tr><th>现象</th><th>可能原因</th><th>处理</th></tr>
+</thead>
+<tbody>
+<tr><td>客户端看不到工具</td><td>解释器路径错误，或依赖未安装</td><td>用同一解释器执行 <code>python -m penshot.mcp_server</code> 验证</td></tr>
+<tr><td>参数不被识别</td><td>六个工具没有显式 schema，或 HTTP 版不接受 <code>asset_manifest</code></td><td>在提示词中约定参数，或改用支持该参数的入口</td></tr>
+<tr><td>任务长时间 pending</td><td>队列积压或工作器未消费</td><td>查看 <code>get_queue_status</code> 与服务日志</td></tr>
+<tr><td>同步调用超时</td><td>剧本较长或模型较慢</td><td>设置 <code>wait=false</code> 后轮询</td></tr>
+<tr><td>状态判断不命中</td><td>把 <code>completed</code> 当作任务终态</td><td>使用 <code>success</code>、<code>failed</code>、<code>cancelled</code></td></tr>
+<tr><td>跨进程查不到任务</td><td>任务状态未共享</td><td>配置 Redis，或固定单进程运行</td></tr>
+</tbody>
+</table>
+
+<h2>安全与部署边界</h2>
+<p>stdio 服务以启动它的用户权限运行，能够读取该用户的环境变量与文件，只应接入可信客户端。HTTP 服务不提供鉴权、TLS 与限流，CORS 默认允许所有来源，只适合绑定 <code>127.0.0.1</code> 做本机联调；需要远程访问时，应放在反向代理之后并补充身份校验。</p>
+<p>默认配置下，两种服务都把任务与结果保存在进程内，进程退出即丢失；启用 Redis 后任务状态跨进程共享，但仍不承担结果归档。生产环境若要求审计、重试或结果归档，应在 REST 层实现，而不是依赖 MCP 服务。</p>
+
+<h2>延伸阅读</h2>
+<p>官方镜像默认启动 REST 服务；需要在容器内运行 stdio MCP 时，可覆盖入口：<code>docker run --rm -i --env-file .env --entrypoint python neotems/penshot:latest -m penshot.mcp_server</code>。端口、数据卷与 Compose 配置见<a href="/docs/docker">Docker 部署</a>。</p>
+<p>SDK 与 REST 的完整参数见<a href="/docs/integration">集成指南</a>；服务端任务池与状态机见<a href="/docs/dev-guide">开发者指南</a>与<a href="/docs/architecture">架构说明</a>；实现与示例代码见<a href="https://github.com/neopen/story-shot-agent">GitHub 仓库</a>。</p>

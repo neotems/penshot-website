@@ -1,0 +1,611 @@
+---
+title: "快速开始"
+sidebar_label: "快速开始"
+description: "从安装 penshot、配置 LLM 与嵌入模型，到运行第一个剧本分镜任务并读取输出。包含同步/异步调用示例、资产清单传入与常见配置项。"
+keywords: ["PenShot 安装","penshot pip","快速开始","LLM 配置","嵌入模型","剧本分镜","Python SDK","任务提交","asset_manifest"]
+---
+
+<p>以下是从安装、配置到跑通第一个分镜任务的最小链路，示例使用 Python SDK；REST 与 MCP 调用见 <a href="/docs/integration">集成指南</a>，容器部署见 <a href="/docs/docker">Docker 部署</a>。当前版本 <strong>v0.4.9</strong>。</p>
+
+<h2>前置条件</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">要求</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Python</td>
+<td style="text-align:left">3.10 及以上</td>
+<td style="text-align:left">与 <code>pyproject.toml</code> 中的 <code>requires-python</code> 一致</td>
+</tr>
+<tr>
+<td style="text-align:left">Redis</td>
+<td style="text-align:left">6.0 及以上，可选</td>
+<td style="text-align:left">短期记忆会话与多进程任务记录共享</td>
+</tr>
+<tr>
+<td style="text-align:left">Docker</td>
+<td style="text-align:left">20.10 及以上，可选</td>
+<td style="text-align:left">容器部署；使用 Compose 时另需 Compose v2</td>
+</tr>
+<tr>
+<td style="text-align:left">内存</td>
+<td style="text-align:left">建议 8GB 以上</td>
+<td style="text-align:left">长剧本与并发任务时按需增加</td>
+</tr>
+<tr>
+<td style="text-align:left">存储</td>
+<td style="text-align:left">建议 2GB 以上</td>
+<td style="text-align:left">缓存、记忆文件、资产计划与结果落盘</td>
+</tr>
+</tbody>
+</table>
+<p>Redis 未配置或连接失败时，短期记忆自动降级为本地文件（<code>data/memory/{script_id}/</code>），任务不会中断；单进程 SDK 场景可以不装，多实例部署时各实例记忆互不可见。</p>
+
+<h2>安装</h2>
+
+```bash
+pip install penshot
+
+# 使用通义千问（DashScope）或本地 Ollama 时，安装可选能力
+pip install "penshot[full]"
+
+# 或使用官方镜像
+docker pull neotems/penshot
+```
+
+<p>核心依赖包含 <code>langchain-openai</code>，OpenAI 与 DeepSeek 的 OpenAI 兼容接口可直接使用；Ollama 与 DashScope 分别在 <code>[full]</code> / <code>[docker]</code> 可选组中。<code>[full]</code> 还包含本地重排序依赖。缺少对应厂商 SDK 时请求会直接报错，不会静默切换模型。镜像的启动参数、Compose 与持久化配置见 <a href="/docs/docker">Docker 部署</a>。</p>
+
+<h2>配置</h2>
+<p>在项目根目录创建 <code>.env</code>，最少配置对话模型、嵌入模型与可选的 Redis。对话侧支持 OpenAI、通义千问（DashScope）、DeepSeek 与 Ollama 四类厂商，<code>API_KEY</code> 支持 <code>${ENV_VAR}</code> 形式间接引用环境变量：</p>
+
+```text
+# 对话 / 解析 / 审查
+PENSHOT_LLM__DEFAULT__BASE_URL=https://dashscope-intl.aliyuncs.com/api/v1
+PENSHOT_LLM__DEFAULT__API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+PENSHOT_LLM__DEFAULT__MODEL_NAME=qwen-plus
+
+# 嵌入模型（记忆与语义检索）
+PENSHOT_EMBED__DEFAULT__BASE_URL=https://dashscope-intl.aliyuncs.com/api/v1
+PENSHOT_EMBED__DEFAULT__API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+PENSHOT_EMBED__DEFAULT__MODEL_NAME=text-embedding-v4
+
+# 短期记忆（可选）
+PENSHOT_REDIS_URL=redis://:123456@localhost:6379/0
+```
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">键组</th>
+<th style="text-align:left">用途</th>
+<th style="text-align:left">是否必需</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>PENSHOT_LLM__DEFAULT__*</code></td>
+<td style="text-align:left">对话、剧本解析、提示词转换与审查</td>
+<td style="text-align:left">必需</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>PENSHOT_EMBED__DEFAULT__*</code></td>
+<td style="text-align:left">文本向量化，供记忆与语义检索使用</td>
+<td style="text-align:left">使用记忆或模板召回时需要</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>PENSHOT_REDIS_URL</code></td>
+<td style="text-align:left">短期记忆会话与多进程任务记录</td>
+<td style="text-align:left">可选</td>
+</tr>
+</tbody>
+</table>
+<p><code>.env</code> 无需手动加载：导入 <code>penshot.config</code> 时会按当前目录、上两级父目录、用户配置目录、包安装目录、开发模式项目根目录的顺序搜索。需要覆盖已有变量时调用 <code>load_dotenv(override=True)</code>。完整键位参考仓库 <code>.env.example</code>，其中还包含 FALLBACK 备用厂商、检索器与 Redis 连接池配置。默认模型不可用时，可将 <code>PENSHOT_LLM__FALLBACK__*</code> 指向备用厂商；本地 Ollama 将 <code>BASE_URL</code> 指向 <code>http://localhost:11434/v1</code> 即可。</p>
+
+<h2>最小调用</h2>
+<p>准备一段短剧本，按“场景 → 角色 → 动作 → 台词”组织：</p>
+
+```text
+script = """
+场景：城市街角咖啡店外，雨天，傍晚
+角色：林小雨（女，20 岁，学生）
+动作：林小雨蹲在长椅旁擦拭被雨淋湿的诗集，神情焦急
+台词：林小雨（自语）：明明说好今天还书的……
+"""
+```
+
+<p>格式不强制，但以下信息越完整，跨片段的一致性越好：场景写明地点、时间与天气；动作写明角色、动作与情绪；台词单独成行并标注说话人；道具的颜色、材质与当前状态尽量具体。含糊描述会在提示词阶段被放大为片段之间的差异。</p>
+
+<h3>同步调用</h3>
+
+```python
+from penshot.api import create_penshot_agent
+
+agent = create_penshot_agent()
+result = agent.breakdown_script(script)
+
+if result and result.success:
+    instructions = result.data["instructions"]
+    fragments = instructions["fragments"]
+    print(f"片段数: {len(fragments)}")
+    print("路由模型:", instructions.get("metadata", {}).get("video_model"))
+```
+
+<p><code>breakdown_script()</code> 内部是“提交任务 + 等待结果”的封装，<code>wait_timeout</code> 默认 300 秒，超时返回 <code>None</code>，调用方必须判空。短剧本可以同步等待，长剧本推荐异步。</p>
+
+<h3>异步调用</h3>
+
+```python
+import asyncio
+
+from penshot import ShotLanguage
+from penshot.api import PenshotFunction
+
+async def main():
+    # 并发与队列上限在构造时确定（默认 max_concurrent=10、queue_size=1000）
+    agent = PenshotFunction(language=ShotLanguage.ZH, max_concurrent=5)
+    try:
+        task_id = agent.breakdown_script_async(
+            script,
+            callback=lambda r: print(f"完成: {r.task_id}"),
+        )
+        print(agent.get_task_status(task_id)["status"])
+
+        # 协程，必须在事件循环内 await
+        result = await agent.wait_for_result_async(task_id)
+        print(result.success, result.status.value)
+    finally:
+        agent.shutdown()
+
+asyncio.run(main())
+```
+
+<ul>
+<li><code>breakdown_script_async()</code> 是普通函数，提交后立即返回 <code>task_id</code>，不要加 <code>await</code>。</li>
+<li><code>wait_for_result_async()</code> 是协程；普通脚本中改用同步的 <code>wait_for_result(task_id)</code>。</li>
+<li>必须调用 <code>shutdown()</code> 释放后台事件循环与线程，否则进程可能不退出。</li>
+</ul>
+
+<h3>资产回填</h3>
+<p>如果资产已由外部生成，可在提交任务时带上 <code>asset_manifest</code>，让片段直接引用首帧资产；批量方法对应 <code>asset_manifests</code> 参数。</p>
+
+```text
+manifest = {
+    "schema_version": "0.4.4",
+    "bindings": [
+        {
+            "asset_id": "char_001",
+            "view": "front",
+            "asset_ref": "https://cdn.example.com/assets/char_001.png",
+            "model": "flux-1.1-pro",
+            "seed": 42,
+        }
+    ],
+    "asset_id_map": {},
+}
+
+task_id = agent.breakdown_script_async(script, asset_manifest=manifest)
+```
+
+<p>未回填或回填失败的资产保持 <code>pending</code>，不阻断主流程；路由节点会把无法唯一匹配场景锚点的片段写入 <code>blocked_fragments</code>，供下游跳过渲染。</p>
+
+<h3>同步与异步的选择</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">场景</th>
+<th style="text-align:left">建议</th>
+<th style="text-align:left">原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">短剧本、脚本调试</td>
+<td style="text-align:left">同步</td>
+<td style="text-align:left">代码简单，但需处理 300 秒等待超时返回 <code>None</code></td>
+</tr>
+<tr>
+<td style="text-align:left">长剧本、Web 服务</td>
+<td style="text-align:left">异步</td>
+<td style="text-align:left">立即拿到 <code>task_id</code>，可轮询进度、避免阻塞请求</td>
+</tr>
+<tr>
+<td style="text-align:left">多任务并发</td>
+<td style="text-align:left">异步 + 任务池</td>
+<td style="text-align:left">用 <code>max_concurrent</code> 与 <code>queue_size</code> 控制并发和排队</td>
+</tr>
+</tbody>
+</table>
+<p>同步封装的 300 秒只是调用方等待上限；异步任务本身的执行超时取 <code>InputState.timeout</code>，默认 600 秒。<code>ShotConfig.workflow_timeout</code>（默认 1800 秒）仅在未传 timeout 时作为兜底。</p>
+
+<h3>任务状态与回调</h3>
+<ul>
+<li><code>get_task_status(task_id)</code> 返回字典，含 <code>status</code>、<code>stage</code>、<code>current_stage</code>、<code>progress</code> 等字段，可用于轮询进度。</li>
+<li><code>callback</code> 在任务完成时触发，参数为结果对象，可用于通知或落盘。</li>
+<li>任务进入终态后，可用 <code>get_task_result(task_id)</code> 直接取结果；任务池满时新任务进入队列，<code>queue_size</code> 为排队上限。</li>
+</ul>
+
+<h3>自定义配置</h3>
+
+```python
+from penshot import ShotConfig
+
+config = ShotConfig(
+    max_fragment_duration=5.0,
+    video_model="runway_gen2",
+)
+config.llm.temperature = 0.2  # 默认 0.1
+
+agent = create_penshot_agent(config=config)
+```
+
+<p>配置在创建 Agent 时注入，<code>breakdown_script()</code> 本身不接受 <code>config</code> 参数。LLM 采样参数位于嵌套的 <code>config.llm</code>，记忆容量位于记忆模块的 <code>MemoryConfig</code>，两者不在 <code>ShotConfig</code> 顶层。资产出图与模型路由由 <code>settings.yaml</code> 的 <code>image</code> 与 <code>routing</code> 段控制，不在 <code>ShotConfig</code> 中。</p>
+
+<h2>输出示例</h2>
+<p>成功结果是一个 JSON 包，节选结构如下（示例任务为 13 个片段、总时长 48.0 秒）：</p>
+
+```json
+{
+  "task_id": "HL202603061716542571",
+  "status": "completed",
+  "success": true,
+  "data": {
+    "instructions": {
+      "metadata": {
+        "video_model": "kling_3",
+        "audio_model": "XTTSv2",
+        "total_prompts": 13
+      },
+      "project_info": { "total_fragments": 13, "total_duration": 48.0 },
+      "fragments": [
+        {
+          "fragment_id": "frag_001",
+          "prompt": "Cinematic wide shot: ...\n\n全景镜头：...",
+          "negative_prompt": "cartoon, anime, deformed hands, ...",
+          "duration": 4.0,
+          "model": "runway_gen2",
+          "style": "cinematic realism, ...",
+          "audio_prompt": {
+            "audio_id": "audio_001",
+            "prompt": "Natural rainfall ...",
+            "model_type": "AudioLDM_3",
+            "voice_type": "narration",
+            "previous_audio_id": null
+          }
+        }
+      ],
+      "route_plan": {
+        "schema_version": "0.4.4",
+        "source_model": "runway_gen2",
+        "decisions": [],
+        "blocked_fragments": []
+      },
+      "global_settings": { "style_consistency": true }
+    },
+    "asset_plan": { "schema_version": "0.4.4", "assets": [] },
+    "asset_manifest": { "schema_version": "0.4.4", "bindings": [] },
+    "audit_report": { "status": "passed", "score": 96 },
+    "continuity_issues": [],
+    "metadata": { "quality_gate": "pass" }
+  }
+}
+```
+
+<ul>
+<li><code>prompt</code> 为英文描述加中文对照，同一实体的措辞在片段间复用；<code>negative_prompt</code> 排除卡通、畸变手部、水印等瑕疵。</li>
+<li><code>audio_prompt</code> 用 <code>voice_type</code> 区分旁白与角色台词，环境音用 AudioLDM_3、人声用 XTTSv2；<code>previous_audio_id</code> 逐段串联。</li>
+<li><code>route_plan</code> 记录每个片段的目标模型、路由模式、首帧引用与阻塞片段；<code>asset_plan</code> 是声明式生图指令，<code>asset_manifest</code> 是回填后的绑定结果。</li>
+<li><code>metadata.quality_gate</code> 汇总结构检查结论；<code>audit_report</code> 给出分数、违规与建议。</li>
+<li><code>project_info</code> 汇总片段总数与总时长，可用于估算下游生成成本。</li>
+</ul>
+<p>样例落盘文件中的音频字段名为 <code>audio_prompt</code>，当前 <code>AIVideoPrompt</code> 模型的字段名为 <code>audio</code>；编写解析代码时以模型定义为准。失败时 <code>success</code> 为 <code>false</code>，<code>message</code> 字段给出原因。</p>
+
+<h2>八阶段说明</h2>
+
+<div class="mermaid">flowchart LR
+    subgraph Input["输入层"]
+        A[原始剧本&lt;br/&gt;自然语言 / 标准剧本]
+    end
+    subgraph Core["八个业务节点"]
+        B[剧本解析&lt;br/&gt;parse_script]
+        C[资产计划&lt;br/&gt;generate_assets]
+        D[镜头拆分&lt;br/&gt;segment_shot]
+        E[片段切割&lt;br/&gt;split_video]
+        F[提示词转换&lt;br/&gt;convert_prompt]
+        G[模型路由&lt;br/&gt;route_model]
+        H[质量审计&lt;br/&gt;audit_quality]
+        I[连续性守护&lt;br/&gt;continuity_check]
+    end
+    subgraph Output["输出层"]
+        J[分镜序列 + 双语提示词&lt;br/&gt;+ 资产计划 + 路由结果]
+    end
+    A --&gt; B --&gt; C --&gt; D --&gt; E --&gt; F --&gt; G --&gt; H --&gt; I --&gt; J
+    H --&gt;|发现问题| F
+    I --&gt;|按来源| D
+    I --&gt;|按来源| E
+    I --&gt;|按来源| F</div>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶段</th>
+<th style="text-align:left">节点</th>
+<th style="text-align:left">产出</th>
+<th style="text-align:left">要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">剧本解析</td>
+<td style="text-align:left"><code>parse_script</code></td>
+<td style="text-align:left">场景、角色、对话、动作、风格锚点</td>
+<td style="text-align:left">输出解析置信度、完整度与一致性契约</td>
+</tr>
+<tr>
+<td style="text-align:left">资产计划</td>
+<td style="text-align:left"><code>generate_assets</code></td>
+<td style="text-align:left">角色三视图、道具静帧、场景锚点规格</td>
+<td style="text-align:left">默认只声明计划；可回填 <code>asset_manifest</code></td>
+</tr>
+<tr>
+<td style="text-align:left">镜头拆分</td>
+<td style="text-align:left"><code>segment_shot</code></td>
+<td style="text-align:left">带景别与时长的镜头序列</td>
+<td style="text-align:left">单镜头默认上限 60 秒</td>
+</tr>
+<tr>
+<td style="text-align:left">片段切割</td>
+<td style="text-align:left"><code>split_video</code></td>
+<td style="text-align:left">约 5 秒的视频片段</td>
+<td style="text-align:left">规则与 LLM 双路径</td>
+</tr>
+<tr>
+<td style="text-align:left">提示词转换</td>
+<td style="text-align:left"><code>convert_prompt</code></td>
+<td style="text-align:left">双语正向词、负向词、音频提示词</td>
+<td style="text-align:left">逐片段调用 LLM，附带模板召回</td>
+</tr>
+<tr>
+<td style="text-align:left">模型路由</td>
+<td style="text-align:left"><code>route_model</code></td>
+<td style="text-align:left">目标模型、生成模式、首帧指令</td>
+<td style="text-align:left">默认 5 条规则，能力注册表 5 个模型</td>
+</tr>
+<tr>
+<td style="text-align:left">质量审计</td>
+<td style="text-align:left"><code>audit_quality</code></td>
+<td style="text-align:left">违规条目与修复参数</td>
+<td style="text-align:left">11 项规则 + LLM 审查</td>
+</tr>
+<tr>
+<td style="text-align:left">连续性守护</td>
+<td style="text-align:left"><code>continuity_check</code></td>
+<td style="text-align:left">校验结论与修复路由</td>
+<td style="text-align:left">六项基础检查 + 契约校验，最多 3 轮修复</td>
+</tr>
+</tbody>
+</table>
+<p><code>split_video</code> 的分割路径由镜头时长决定：不超过 5.5 秒的镜头通常直接成为片段，不判断语义边界；超过阈值且 <code>enable_llm=True</code> 时交给 LLM，在动作停顿、句末或情绪转折处切分。关闭 LLM 时，超阈值镜头由规则路径按 2.5 秒左右等分；规则路径确定性强、无 API 成本，代价是割点可能落在动作中间。</p>
+<p>全链路耗时取决于 LLM 调用次数与模型响应速度，而非剧本字数。提示词转换与模型路由通常是最耗时的一环；资产出图默认关闭，开启后会额外产生文生图调用。</p>
+
+<h2>常用配置</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">参数</th>
+<th style="text-align:left">类型</th>
+<th style="text-align:left">默认值</th>
+<th style="text-align:left">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>enable_llm</code></td>
+<td style="text-align:left">bool</td>
+<td style="text-align:left">True</td>
+<td style="text-align:left">关闭后退回规则实现</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>duration_split_threshold</code></td>
+<td style="text-align:left">float</td>
+<td style="text-align:left">5.5</td>
+<td style="text-align:left">触发分割并交给 LLM 的时长阈值</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_fragment_duration</code></td>
+<td style="text-align:left">float</td>
+<td style="text-align:left">5.0</td>
+<td style="text-align:left">单片段最大时长（秒）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>min_fragment_duration</code></td>
+<td style="text-align:left">float</td>
+<td style="text-align:left">1.0</td>
+<td style="text-align:left">单片段最小时长（秒）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_shot_duration</code></td>
+<td style="text-align:left">float</td>
+<td style="text-align:left">60.0</td>
+<td style="text-align:left">单镜头最大时长（秒）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ai_splitter_enabled</code></td>
+<td style="text-align:left">bool</td>
+<td style="text-align:left">True</td>
+<td style="text-align:left">是否启用 LLM 智能分割</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_prompt_length</code></td>
+<td style="text-align:left">int</td>
+<td style="text-align:left">200</td>
+<td style="text-align:left">提示词长度上限（按单词计）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>min_prompt_length</code></td>
+<td style="text-align:left">int</td>
+<td style="text-align:left">20</td>
+<td style="text-align:left">提示词长度下限</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>video_model</code></td>
+<td style="text-align:left">str</td>
+<td style="text-align:left">runway_gen2</td>
+<td style="text-align:left">提示词面向的源视频模型；路由会按规则改写目标模型</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>audio_model</code></td>
+<td style="text-align:left">str</td>
+<td style="text-align:left">XTTSv2</td>
+<td style="text-align:left">提示词面向的音频模型</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_total_loops</code></td>
+<td style="text-align:left">int</td>
+<td style="text-align:left">20</td>
+<td style="text-align:left">全局循环预算基数，运行时上限为 40</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>workflow_timeout</code></td>
+<td style="text-align:left">int</td>
+<td style="text-align:left">1800</td>
+<td style="text-align:left">未传 <code>InputState.timeout</code> 时的兜底超时（秒）</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>human_intervention_timeout</code></td>
+<td style="text-align:left">int</td>
+<td style="text-align:left">300</td>
+<td style="text-align:left">人工干预等待超时（秒）</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>旧文档中的 <code>llm_model</code>、<code>enable_memory</code>、<code>enable_quality_audit</code> 不在 <code>ShotConfig</code> 中；质量审查相关字段在源码中被注释保留，不要按旧示例编写代码。</p>
+</blockquote>
+
+<h2>质量与记忆</h2>
+
+<div class="mermaid">flowchart TB
+    A[各阶段产物] --&gt; B[11 项规则检查]
+    B --&gt; C[LLM 深度审查]
+    C --&gt; D{按严重度定状态}
+    D --&gt;|PASSED/MINOR| E[放行]
+    D --&gt;|MODERATE/MAJOR| F[生成修复参数&lt;br/&gt;回转换节点]
+    D --&gt;|CRITICAL/FAILED| G[重试或人工]
+    E --&gt; H[连续性守护&lt;br/&gt;按来源路由修复]
+    H --&gt; I[最终输出]</div>
+
+<p>质量审计的 11 项规则检查覆盖片段时长、提示词内容与长度、片段数量、模型支持、外观锚点污染、契约违规、景别/镜头运动一致性、风格光照冲突与资产使用，另加 LLM 深度审查。状态按严重度规则判定：有 ERROR 记 <code>FAILED</code>，有 CRITICAL 记 <code>CRITICAL_ISSUES</code>，两个 MAJOR 或一个 MAJOR 加两个 MODERATE 记 <code>MAJOR_ISSUES</code>，有 MODERATE 记 <code>MODERATE_ISSUES</code>，有 WARNING 或检查通过率低于 90% 记 <code>MINOR_ISSUES</code>，全清记 <code>PASSED</code>。评分以检查通过率为基础分，按严重度扣减（INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100%，同类按数量封顶）。修复参数回到提示词转换节点，连续性问题的修复目标按来源阶段动态决定，形成闭环；报告同时给出 <code>repair_status</code> 与 <code>post_repair_score</code>，critical 或 major 超过 2 条时置位 <code>needs_human_review</code>。</p>
+
+<div class="mermaid">flowchart TB
+    subgraph Short["短期记忆（会话窗口）"]
+        S1[消息缓冲 deque&lt;br/&gt;maxlen=20]
+        S2[RedisChatMessageHistory&lt;br/&gt;可选持久化]
+    end
+    subgraph Medium["中期记忆（阶段摘要）"]
+        M1[阶段产出摘要&lt;br/&gt;上限 500 tokens]
+    end
+    subgraph Long["长期记忆（向量检索）"]
+        L1[VectorStoreRetrieverMemory]
+        L2[top_k=3&lt;br/&gt;score_threshold=0.7]
+    end
+    Input[各阶段写入] --&gt; Short
+    Short --&gt; Medium
+    Medium --&gt; Long
+    Long -.-&gt;|语义检索| Output[后续阶段读取]
+    Medium -.-&gt;|阶段摘要| Output
+    Short -.-&gt;|即时上下文| Output</div>
+
+<p>三层记忆的默认参数：短期保留 20 条消息、TTL 3600 秒；中期摘要上限 500 tokens，会话历史为空时回退到磁盘恢复的摘要；长期检索 <code>k=3</code>、相似度阈值 0.7，向量库保留上限 500 条，超出后清理最旧记录。三层统一继承 <code>BaseMemoryLayer</code>，按 key 的读写与精确命中在 0.4.8 已接通。跨片段的角色与道具衔接主要来自一致性契约、资产锚点、镜头时间轴与 <code>continuity_notes</code>，记忆系统提供的是增强而非唯一来源。</p>
+
+<h2>故障排查</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">现象</th>
+<th style="text-align:left">可能原因</th>
+<th style="text-align:left">处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">返回 <code>None</code> 或结果为空</td>
+<td style="text-align:left">同步等待超过 300 秒，或未配置 LLM Key</td>
+<td style="text-align:left">改用异步并轮询；核对 <code>.env</code> 与剧本格式</td>
+</tr>
+<tr>
+<td style="text-align:left">缺少厂商 SDK 报错</td>
+<td style="text-align:left">未安装可选依赖</td>
+<td style="text-align:left"><code>pip install "penshot[full]"</code></td>
+</tr>
+<tr>
+<td style="text-align:left">Redis 连接失败</td>
+<td style="text-align:left">服务未启动或 URL 错误</td>
+<td style="text-align:left"><code>redis-cli ping</code> 确认；或忽略，短期记忆会降级</td>
+</tr>
+<tr>
+<td style="text-align:left">片段明显超过目标时长</td>
+<td style="text-align:left">阈值或上下限配置不当</td>
+<td style="text-align:left">核对 <code>max_fragment_duration</code> 与 <code>duration_split_threshold</code></td>
+</tr>
+<tr>
+<td style="text-align:left">割点落在动作中间</td>
+<td style="text-align:left">规则分割不判断语义</td>
+<td style="text-align:left">确认镜头超过 5.5 秒且 <code>enable_llm=True</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>route_plan</code> 为空</td>
+<td style="text-align:left">路由异常或目标模型未注册</td>
+<td style="text-align:left">检查 <code>settings.yaml</code> 的 <code>routing.rules</code> 与能力注册表</td>
+</tr>
+<tr>
+<td style="text-align:left">部分片段出现在 <code>blocked_fragments</code></td>
+<td style="text-align:left">场景锚定无法唯一匹配，或资产需人工修复</td>
+<td style="text-align:left">补齐 <code>asset_manifest</code> 或人工编辑资产提示词</td>
+</tr>
+<tr>
+<td style="text-align:left">提示词被截断</td>
+<td style="text-align:left">输出 token 上限偏低或长度约束过紧</td>
+<td style="text-align:left">调整 <code>config.llm.max_tokens</code> 与 <code>max_prompt_length</code></td>
+</tr>
+<tr>
+<td style="text-align:left">进程不退出</td>
+<td style="text-align:left">后台事件循环与线程未释放</td>
+<td style="text-align:left">在 <code>finally</code> 中调用 <code>agent.shutdown()</code></td>
+</tr>
+<tr>
+<td style="text-align:left">多进程查不到任务</td>
+<td style="text-align:left">未配置 Redis，任务记录在进程内</td>
+<td style="text-align:left">配置 <code>PENSHOT_REDIS_URL</code>，或改用单进程</td>
+</tr>
+</tbody>
+</table>
+
+<h2>下一步</h2>
+<p>需要 HTTP 服务或 MCP 入口时，安装后可直接启动；也可以用容器运行：</p>
+
+```bash
+# REST，默认监听 0.0.0.0:8000
+story-shot-agent serve-rest
+
+# MCP stdio 服务
+python -m penshot.mcp_server --max-concurrent 5 --queue-size 500
+
+# 官方镜像
+docker run -d --name penshot -p 8000:8000 --env-file .env neotems/penshot:latest
+```
+
+<ul>
+<li><a href="/docs/docker">Docker 部署</a>：镜像、Compose、Redis、持久化与健康检查。</li>
+<li><a href="/docs/architecture">技术架构</a>：十二个注册节点、八态决策路由与三级循环防护。</li>
+<li><a href="/docs/nodes">工作流节点</a>：每个节点的输入、规则与失败降级。</li>
+<li><a href="/docs/consistency">一致性策略</a>：契约、资产锚点与修复回路。</li>
+<li><a href="/docs/checkpoint">检查点与恢复</a>：状态落盘与恢复的当前能力。</li>
+<li><a href="/docs/integration">集成指南</a>：REST、Python SDK 与 MCP 接入。</li>
+<li><a href="/docs/mcp">MCP 服务</a>：七个工具与 Claude Desktop 配置。</li>
+</ul>
+<p>源码与安装包：<a href="https://github.com/neopen/story-shot-agent">GitHub</a>、<a href="https://pypi.org/project/penshot/">PyPI</a>；产品信息见 <a href="https://pengline.cn">pengline.cn</a>。</p>

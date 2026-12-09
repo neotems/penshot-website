@@ -1,0 +1,145 @@
+import React from 'react';
+import Link from '@docusaurus/Link';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
+import useBaseUrl from '@docusaurus/useBaseUrl';
+
+const copy = {
+  'zh-Hans': {
+    description:
+      '开源的剧本分镜智能体。把任意长度的剧本拆成 5 秒级、视觉连贯的 AI 视频片段脚本，并交付资产计划与模型路由。',
+    badges: ['Apache-2.0 License', 'Python 3.10+', 'LangGraph'],
+    columns: [
+      {
+        title: '产品',
+        links: [
+          {label: '功能特性', to: '/#features'},
+          {label: '工作流程', to: '/#workflow'},
+          {label: '集成方式', to: '/#integrations'},
+          {label: '输出示例', to: '/docs/quick-start'},
+        ],
+      },
+      {
+        title: '文档',
+        links: [
+          {label: '快速开始', to: '/docs/quick-start'},
+          {label: '技术架构', to: '/docs/architecture'},
+          {label: '工作流节点', to: '/docs/nodes'},
+          {label: '集成指南', to: '/docs/integration'},
+          {label: 'MCP 服务', to: '/docs/mcp'},
+        ],
+      },
+      {
+        title: '资源',
+        links: [
+          {label: 'GitHub', href: 'https://github.com/neopen/story-shot-agent'},
+          {label: 'PyPI', href: 'https://pypi.org/project/penshot/'},
+          {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
+          {label: '问题反馈', href: 'https://github.com/neopen/story-shot-agent/issues'},
+          {label: '技术博客', href: 'https://pengline.cn'},
+        ],
+      },
+    ],
+    copyright: 'Apache-2.0 License · Built with LangGraph',
+    status: 'Open source · 持续迭代中',
+  },
+  en: {
+    description:
+      'An open-source screenplay-to-storyboard agent. Turn scripts of any length into coherent 5-second AI video fragments, with an asset plan and model routing included.',
+    badges: ['Apache-2.0 License', 'Python 3.10+', 'LangGraph'],
+    columns: [
+      {
+        title: 'Product',
+        links: [
+          {label: 'Features', to: '/#features'},
+          {label: 'Workflow', to: '/#workflow'},
+          {label: 'Integrations', to: '/#integrations'},
+          {label: 'Output example', to: '/docs/quick-start'},
+        ],
+      },
+      {
+        title: 'Docs',
+        links: [
+          {label: 'Quick start', to: '/docs/quick-start'},
+          {label: 'Architecture', to: '/docs/architecture'},
+          {label: 'Workflow nodes', to: '/docs/nodes'},
+          {label: 'Integration guide', to: '/docs/integration'},
+          {label: 'MCP server', to: '/docs/mcp'},
+        ],
+      },
+      {
+        title: 'Resources',
+        links: [
+          {label: 'GitHub', href: 'https://github.com/neopen/story-shot-agent'},
+          {label: 'PyPI', href: 'https://pypi.org/project/penshot/'},
+          {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
+          {label: 'Issues', href: 'https://github.com/neopen/story-shot-agent/issues'},
+          {label: 'Blog', href: 'https://pengline.cn'},
+        ],
+      },
+    ],
+    copyright: 'Apache-2.0 License · Built with LangGraph',
+    status: 'Open source · Actively developed',
+  },
+};
+
+export default function Footer(): JSX.Element {
+  const {i18n} = useDocusaurusContext();
+  const t = copy[i18n.currentLocale === 'en' ? 'en' : 'zh-Hans'];
+  const logo = useBaseUrl('img/logo-mark.svg');
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className="ps-footer">
+      <div className="ps-footer__inner">
+        <div className="ps-footer__grid">
+          <div className="ps-footer__brand">
+            <Link to="/">
+              <img src={logo} alt="" width={30} height={30} />
+              <span>
+                PenShot
+                <small>Storyboard Agent</small>
+              </span>
+            </Link>
+            <p>{t.description}</p>
+            <div className="ps-footer__badges">
+              {t.badges.map((badge) => (
+                <span key={badge}>{badge}</span>
+              ))}
+            </div>
+          </div>
+
+          {t.columns.map((column) => (
+            <div className="ps-footer__col" key={column.title}>
+              <h4>{column.title}</h4>
+              <ul>
+                {column.links.map((link) =>
+                  'to' in link ? (
+                    <li key={link.label}>
+                      <Link to={link.to}>{link.label}</Link>
+                    </li>
+                  ) : (
+                    <li key={link.label}>
+                      <a href={link.href} target="_blank" rel="noopener noreferrer">
+                        {link.label}
+                      </a>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div className="ps-footer__bottom">
+          <span>
+            © {year} PenShot · {t.copyright}
+          </span>
+          <span>
+            <i className="ps-footer__dot" />
+            {t.status}
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+}

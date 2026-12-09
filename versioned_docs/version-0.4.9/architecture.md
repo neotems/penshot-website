@@ -1,0 +1,897 @@
+---
+title: "技术架构"
+sidebar_label: "技术架构"
+description: "PenShot 的十二个注册节点、八个业务节点、八态决策路由、资产计划与模型路由、三级循环防护与两套持久化存储。"
+keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路由","资产计划","模型路由","循环防护","任务池","检查点"]
+---
+
+<p>PenShot（<code>story-shot-agent</code>）是基于 LangGraph 的剧本分镜工作流：接入层接收剧本，任务层排队调度，<strong>八个业务节点</strong>顺序生成分镜提示词、资产计划与模型路由结果，四个控制节点负责循环计数、错误回退、人工干预与结果收口。当前版本 <strong>v0.4.9</strong>。</p>
+
+<h2>分层架构</h2>
+<p>系统按接入、任务、工作流、智能体、记忆五层划分，各层可独立降级；输出端由 WorkflowOutputFixer 修复片段序列后以 JSON 返回。</p>
+
+
+<div class="mermaid">flowchart TB
+    subgraph Input[接入层]
+        PAPI[Python API&lt;br/&gt;PenshotFunction]
+        RAPI[REST API&lt;br/&gt;FastAPI Router]
+        MCP[MCP Server]
+        CLI[CLI]
+    end
+    subgraph Task[任务层]
+        TF[TaskFactory&lt;br/&gt;任务工厂]
+        ATP[AsyncTaskProcessor&lt;br/&gt;优先级队列 + 并发信号量]
+        TR[TaskRepository&lt;br/&gt;Redis/内存]
+    end
+    subgraph Workflow[工作流层]
+        MAP[MultiAgentPipeline&lt;br/&gt;LangGraph 状态图]
+        PD[PipelineDecision&lt;br/&gt;决策函数]
+        CP[WorkflowCheckpointer&lt;br/&gt;SQLite/内存]
+    end
+    subgraph Agent[智能体层]
+        AG[八个业务智能体&lt;br/&gt;解析/资产/拆分/分段/转换/路由/审查/守护]
+        REG[模型能力注册表&lt;br/&gt;capability_registry]
+        LLM[LLM 客户端&lt;br/&gt;OpenAI/Ollama/Qwen/DeepSeek]
+    end
+    subgraph Memory[记忆层]
+        SM[ScriptMemory 门面]
+        ST[(短期&lt;br/&gt;Redis/deque)]
+        MT[(中期&lt;br/&gt;磁盘摘要)]
+        LT[(长期&lt;br/&gt;Chroma 向量库)]
+    end
+    Input --&gt; Task
+    Task --&gt; Workflow
+    Workflow --&gt; Agent
+    AG --&gt; REG
+    Workflow --&gt; Memory
+    SM --&gt; ST
+    SM --&gt; MT
+    SM --&gt; LT
+    Workflow --&gt; Output[WorkflowOutputFixer&lt;br/&gt;片段序列修复 → JSON]</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">层</th>
+<th style="text-align:left">主要组件</th>
+<th style="text-align:left">职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">接入层</td>
+<td style="text-align:left">PenshotFunction、FastAPI Router、MCP Server、CLI</td>
+<td style="text-align:left">统一接收任务，不编排流程</td>
+</tr>
+<tr>
+<td style="text-align:left">任务层</td>
+<td style="text-align:left">TaskFactory、AsyncTaskProcessor、TaskRepository</td>
+<td style="text-align:left">入队、并发调度、状态持久化</td>
+</tr>
+<tr>
+<td style="text-align:left">工作流层</td>
+<td style="text-align:left">MultiAgentPipeline、PipelineDecision、WorkflowCheckpointer</td>
+<td style="text-align:left">状态图、条件路由、检查点</td>
+</tr>
+<tr>
+<td style="text-align:left">智能体层</td>
+<td style="text-align:left">八个业务智能体、模型能力注册表、LLM 客户端注册表</td>
+<td style="text-align:left">内容生成、资产规划、模型适配与校验</td>
+</tr>
+<tr>
+<td style="text-align:left">记忆层</td>
+<td style="text-align:left">ScriptMemory、短期/中期/长期存储</td>
+<td style="text-align:left">上下文召回与阶段摘要</td>
+</tr>
+</tbody>
+</table>
+
+<h3>技术栈</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">组件</th>
+<th style="text-align:left">实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">智能体框架</td>
+<td style="text-align:left">LangGraph StateGraph + 条件边、LangChain</td>
+</tr>
+<tr>
+<td style="text-align:left">LLM</td>
+<td style="text-align:left">OpenAI、Ollama、通义千问、DeepSeek，按 <code>base_url</code> 路由；默认 <code>gpt-4o</code>，<code>timeout=300</code></td>
+</tr>
+<tr>
+<td style="text-align:left">任务队列</td>
+<td style="text-align:left">AsyncTaskProcessor 进程内优先级队列</td>
+</tr>
+<tr>
+<td style="text-align:left">任务存储</td>
+<td style="text-align:left">Redis，降级进程内存</td>
+</tr>
+<tr>
+<td style="text-align:left">检查点</td>
+<td style="text-align:left">LangGraph SqliteSaver（<code>data/checkpoints/</code>），降级内存</td>
+</tr>
+<tr>
+<td style="text-align:left">记忆</td>
+<td style="text-align:left">ScriptMemory 三层：Redis / 磁盘 / Chroma</td>
+</tr>
+<tr>
+<td style="text-align:left">资产与路由</td>
+<td style="text-align:left">Pydantic 契约模型 + 静态能力注册表 + <code>settings.yaml</code> 路由规则</td>
+</tr>
+</tbody>
+</table>
+
+<p>各层独立降级：Redis 不可用时任务记录落进程内存，SQLite 不可写时检查点转内存模式，LLM 不可用时智能体退回规则引擎。单点故障不会直接中断工作流，但降级后的任务记录与检查点无法跨进程恢复。</p>
+
+<p><code>video_model</code>（runway_gen2 / sora / veo / pika 等）只影响提示词风格适配。PenShot 不调用视频模型，也不包含 FFmpeg 合成环节；v0.4.3 起可选的图生视频路由只生成首帧指令与适配包，不执行真实视频生成。</p>
+
+<p>调用方可选四种入口，但四者最终都收敛到 <code>TaskFactory</code>：Python API 适合脚本内嵌，REST API 适合服务化，MCP Server 面向智能体工具调用，CLI 用于本地调试。入口层不保存状态，任务进度统一由任务层回写。</p>
+
+<h2>节点构成</h2>
+<p>核心工作流包含八个业务节点与四个控制节点。业务节点生产内容；控制节点不生成内容，只做计数、路由、兜底与收口，因此不参与质量评分。</p>
+
+
+<div class="mermaid">flowchart TD
+    subgraph Input [输入层]
+        A1[客户端 / 上游智能体] --&gt; A2[Python API / REST API / MCP / CLI]
+        A2 --&gt; A3[任务管理器&lt;br/&gt;TaskFactory + 优先级队列]
+    end
+    subgraph Core [LangGraph 多智能体核心工作流]
+        direction TB
+        P1[剧本解析&lt;br/&gt;PARSE_SCRIPT] --&gt; P2[资产计划&lt;br/&gt;GENERATE_ASSETS]
+        P2 --&gt; P3[镜头拆分&lt;br/&gt;SEGMENT_SHOT]
+        P3 --&gt; C1[循环检查&lt;br/&gt;LOOP_CHECK]
+        C1 --&gt; P4[片段切割&lt;br/&gt;SPLIT_VIDEO]
+        P4 --&gt; C1
+        C1 --&gt; P5[提示词转换&lt;br/&gt;CONVERT_PROMPT]
+        P5 --&gt; P6[模型路由&lt;br/&gt;ROUTE_MODEL]
+        P6 --&gt; C1
+        C1 --&gt; P7[质量审计&lt;br/&gt;AUDIT_QUALITY]
+        P7 --&gt; P8[连续性守护&lt;br/&gt;CONTINUITY_CHECK]
+        P8 --&gt; P9[结果生成&lt;br/&gt;GENERATE_OUTPUT]
+        subgraph Control [控制与异常节点]
+            C2[错误处理&lt;br/&gt;ERROR_HANDLER]
+            C3[人工干预&lt;br/&gt;HUMAN_INTERVENTION]
+        end
+        C1 -.-&gt;|循环超限| C2
+        C1 -.-&gt;|需要人工| C3
+        P1 -.-&gt;|失败| C2
+        P7 -.-&gt;|失败| C2
+    end
+    subgraph Memory [记忆层]
+        M1[(短期记忆&lt;br/&gt;Redis/文件)]
+        M2[(中期记忆&lt;br/&gt;磁盘摘要)]
+        M3[(长期记忆&lt;br/&gt;Chroma 向量库)]
+    end
+    subgraph Output [输出层]
+        O1[WorkflowOutputFixer&lt;br/&gt;片段序列修复] --&gt; O2[JSON 结果]
+    end
+    A3 --&gt; P1
+    M1 --&gt; Core
+    M2 --&gt; Core
+    M3 --&gt; Core
+    P9 --&gt; O1</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">业务节点</th>
+<th style="text-align:left">职责</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left">统一剧本格式，提取场景、角色、动作、对话与风格锚点</td>
+<td style="text-align:left"><code>ParsedScript</code></td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">生成角色三视图、道具静帧、场景锚点的资产计划与回填清单</td>
+<td style="text-align:left"><code>AssetPlanDocument</code></td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left">划分镜头单元，估算时长</td>
+<td style="text-align:left"><code>ShotSequence</code></td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left">按 5 秒上限切分，写入连续性注释</td>
+<td style="text-align:left"><code>FragmentSequence</code></td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left">生成视频与音频提示词</td>
+<td style="text-align:left"><code>AIVideoInstructions</code></td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left">按能力注册表与规则选择目标模型，生成适配包</td>
+<td style="text-align:left"><code>RoutePlan</code></td>
+</tr>
+<tr>
+<td style="text-align:left">AUDIT_QUALITY</td>
+<td style="text-align:left">11 项规则检查、LLM 深度审查、按严重度判定状态并按通过率评分</td>
+<td style="text-align:left"><code>QualityAuditReport</code></td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">六项基础检查，叠加契约锚点、跨块过渡与风格漂移</td>
+<td style="text-align:left"><code>ContinuityCheckResult</code></td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">控制节点</th>
+<th style="text-align:left">职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">LOOP_CHECK</td>
+<td style="text-align:left">全局计数、上限检查、阶段推进</td>
+</tr>
+<tr>
+<td style="text-align:left">ERROR_HANDLER</td>
+<td style="text-align:left">错误分类，选择回退节点</td>
+</tr>
+<tr>
+<td style="text-align:left">HUMAN_INTERVENTION</td>
+<td style="text-align:left">接收人工决策；资产提示词编辑可回到资产节点</td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_OUTPUT</td>
+<td style="text-align:left">组装最终结果</td>
+</tr>
+</tbody>
+</table>
+
+<p>LangGraph 共注册 12 个节点：上述八个业务节点加四个控制节点；<code>END</code> 是终止标记，不计入注册节点。拆分、分段、转换、路由成功后先经过 LOOP_CHECK；它承担全局计数与阶段推进，节点级上限由各阶段决策函数维护。质量审计与连续性守护不经过 LOOP_CHECK。详细规则见<a href="/docs/nodes">工作流节点</a>。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶段</th>
+<th style="text-align:left">主产物</th>
+<th style="text-align:left">关键内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left"><code>ParsedScript</code></td>
+<td style="text-align:left">场景、角色、元素序列、<code>global_metadata</code></td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left"><code>asset_plan</code> / <code>asset_manifest</code></td>
+<td style="text-align:left">资产规格、使用范围、回填绑定</td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left"><code>ShotSequence</code></td>
+<td style="text-align:left">镜头起止时间、景别、时长、主角色</td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left"><code>FragmentSequence</code></td>
+<td style="text-align:left">单段不超过 5 秒的片段与连续性注释</td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left"><code>AIVideoInstructions</code></td>
+<td style="text-align:left">双语提示词、负面词、音频、模型标记</td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left"><code>instructions.route_plan</code></td>
+<td style="text-align:left">目标模型、路由模式、首帧指令、阻塞片段</td>
+</tr>
+<tr>
+<td style="text-align:left">AUDIT_QUALITY</td>
+<td style="text-align:left"><code>QualityAuditReport</code></td>
+<td style="text-align:left">分数、状态、违规列表、修复建议</td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left"><code>ContinuityCheckResult</code></td>
+<td style="text-align:left">按严重度分级的问题与来源阶段</td>
+</tr>
+</tbody>
+</table>
+
+<p>节点间共享一个 <code>PipelineState</code> 状态对象：<code>task_id</code>、<code>script_id</code> 标识任务，<code>domain</code> 存放各阶段产物（<code>parsed_script</code>、<code>asset_plan</code>、<code>asset_manifest</code>、<code>shot_sequence</code>、<code>fragment_sequence</code>、<code>instructions</code>、<code>audit_report</code>、<code>continuity_issues</code>、<code>repair_params</code>），<code>execution</code> 存放循环计数器与阶段状态。条件边读取 <code>execution</code>、<code>domain</code> 与顶层字段，路由函数显式处理各层字段。</p>
+
+<p>路由产物怎么消费见<a href="/docs/model-routing">模型路由</a>；资产计划与下游回填见<a href="/docs/asset-handoff">资产计划与交接</a>；首帧与图生视频的两段式规则见<a href="/docs/first-frame">首帧与图生视频</a>。</p>
+
+<h2>工作流与决策路由</h2>
+<p>每个业务节点执行后由 <code>PipelineDecision</code> 收敛为八种状态，再由 LangGraph 条件边路由。</p>
+
+
+<div class="mermaid">flowchart TD
+    Start([开始/剧本输入]) --&gt; Parse[剧本解析]
+    Parse --&gt; Decision1{解析结果判断}
+    Decision1 --&gt;|成功| Assets[资产计划]
+    Decision1 --&gt;|需要重试| Parse
+    Decision1 --&gt;|严重失败| Error[错误处理]
+    Decision1 --&gt;|需要人工干预| Human[人工干预]
+    Assets --&gt; DecisionA{资产结果判断}
+    DecisionA --&gt;|成功/部分成功| Split[镜头拆分]
+    DecisionA --&gt;|严重失败| Error
+    DecisionA --&gt;|需要人工干预| Human
+    Split --&gt; Decision2{拆分结果判断}
+    Decision2 --&gt;|成功| Loop{循环检查&lt;br/&gt;LOOP_CHECK}
+    Decision2 --&gt;|需要重试/修复| Split
+    Decision2 --&gt;|严重失败/超限| Error
+    Loop --&gt;|阶段推进| Fragment[片段切割]
+    Fragment --&gt; Decision3{分段结果判断}
+    Decision3 --&gt;|成功| Loop
+    Decision3 --&gt;|需要重试/修复| Fragment
+    Decision3 --&gt;|严重失败/超限| Error
+    Loop --&gt;|阶段推进| Prompt[提示词转换]
+    Prompt --&gt; DecisionP{生成结果判断}
+    DecisionP --&gt;|通过| Route[模型路由]
+    DecisionP --&gt;|需要重试/修复| Prompt
+    DecisionP --&gt;|严重失败| Error
+    Route --&gt; DecisionR{路由结果判断}
+    DecisionR --&gt;|成功/降级| Loop
+    DecisionR --&gt;|需要重试/修复| Route
+    DecisionR --&gt;|严重失败| Error
+    Loop --&gt;|阶段推进| Audit[质量审计]
+    Audit --&gt; Decision4{审查结果判断}
+    Decision4 --&gt;|通过/轻微问题| Continuity[连续性守护]
+    Decision4 --&gt;|需要重试/修复| Prompt
+    Decision4 --&gt;|需要人工干预| Human
+    Decision4 --&gt;|失败/中止| Error
+    Continuity --&gt; Decision5{连续性判断}
+    Decision5 --&gt;|通过| Output[生成输出]
+    Decision5 --&gt;|按问题来源修复| Fix[拆分/分段/转换/解析]
+    Decision5 --&gt;|需要人工干预| Human
+    Decision5 --&gt;|严重失败| Error
+    Fix --&gt; Loop
+    Output --&gt; End([工作流完成])
+    Error --&gt; DecisionE{错误处理判断}
+    DecisionE --&gt;|按错误来源回退| Node[对应阶段节点]
+    DecisionE --&gt;|需要人工干预| Human
+    DecisionE --&gt;|中止流程| End
+    Human --&gt; DecisionH{人工决策判断}
+    DecisionH --&gt;|继续流程| Output
+    DecisionH --&gt;|重新开始| Parse
+    DecisionH --&gt;|调整提示词| Prompt
+    DecisionH --&gt;|编辑资产提示词| Assets
+    DecisionH --&gt;|重试失败| Error
+    DecisionH --&gt;|中止流程| End</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">状态</th>
+<th style="text-align:left">含义</th>
+<th style="text-align:left">后续动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">SUCCESS</td>
+<td style="text-align:left">完全成功</td>
+<td style="text-align:left">进入下一节点</td>
+</tr>
+<tr>
+<td style="text-align:left">VALID</td>
+<td style="text-align:left">有轻微问题</td>
+<td style="text-align:left">放行</td>
+</tr>
+<tr>
+<td style="text-align:left">NEEDS_RETRY</td>
+<td style="text-align:left">需要重试</td>
+<td style="text-align:left">重跑当前节点</td>
+</tr>
+<tr>
+<td style="text-align:left">NEEDS_REPAIR</td>
+<td style="text-align:left">需要修复</td>
+<td style="text-align:left">带修复参数重跑</td>
+</tr>
+<tr>
+<td style="text-align:left">NEEDS_HUMAN</td>
+<td style="text-align:left">需要人工干预</td>
+<td style="text-align:left">转人工节点</td>
+</tr>
+<tr>
+<td style="text-align:left">NEEDS_ASSET_EDIT</td>
+<td style="text-align:left">需要人工编辑资产提示词</td>
+<td style="text-align:left">回到资产计划节点</td>
+</tr>
+<tr>
+<td style="text-align:left">FAILED</td>
+<td style="text-align:left">一般失败</td>
+<td style="text-align:left">转错误处理</td>
+</tr>
+<tr>
+<td style="text-align:left">ABORT</td>
+<td style="text-align:left">中止流程</td>
+<td style="text-align:left">结束</td>
+</tr>
+</tbody>
+</table>
+
+<p>SUCCESS 与 VALID 都表示放行，区别在语义：SUCCESS 视为完全合格，VALID 表示存在可接受的轻微问题，带病继续但不携带修复参数。只有 NEEDS_REPAIR 才会把修复参数交给下一轮生成；NEEDS_RETRY 只重置当前节点，不修改输入。NEEDS_ASSET_EDIT 由人工干预触发，只允许修改资产提示词，不改变角色身份等锁定字段。</p>
+
+<h3>决策路由表</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">节点</th>
+<th style="text-align:left">通过</th>
+<th style="text-align:left">修复</th>
+<th style="text-align:left">人工 / 失败</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">自身（RETRY）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left">-（失败不阻断）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left">LOOP_CHECK</td>
+<td style="text-align:left">自身（RETRY / REPAIR）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left">LOOP_CHECK</td>
+<td style="text-align:left">自身（RETRY / REPAIR）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left">自身（RETRY / REPAIR）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left">LOOP_CHECK（VALID 同样推进）</td>
+<td style="text-align:left">自身（RETRY / REPAIR）</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">LOOP_CHECK</td>
+<td style="text-align:left">按阶段推进：拆分/分段/转换/审计</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">AUDIT_QUALITY</td>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left">HUMAN / ERROR；ABORT→END</td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">GENERATE_OUTPUT</td>
+<td style="text-align:left">按来源：PARSE / SEGMENT / SPLIT / CONVERT</td>
+<td style="text-align:left">HUMAN / ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">HUMAN_INTERVENTION</td>
+<td style="text-align:left">GENERATE_OUTPUT</td>
+<td style="text-align:left">RETRY→PARSE；REPAIR→CONVERT；ASSET_EDIT→ASSETS</td>
+<td style="text-align:left">自身等待；ABORT→END</td>
+</tr>
+<tr>
+<td style="text-align:left">ERROR_HANDLER</td>
+<td style="text-align:left">按错误来源回退</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">HUMAN；ABORT→END</td>
+</tr>
+</tbody>
+</table>
+
+<p>质量审查失败不重跑审查，而是回 CONVERT_PROMPT 重新生成。连续性检查则按问题来源动态路由：角色或场景问题回到解析或拆分，片段时长问题回到分段，提示词问题回到转换；无法定位来源或修复轮次耗尽时才转人工。修复目标写在 <code>domain.repair_params</code>，由对应节点读取。</p>
+
+<p>GENERATE_OUTPUT 汇总各阶段产物后，由 WorkflowOutputFixer 对片段序列做结构修复，再序列化为 JSON 返回调用方。该层只做结构修复，不重新调用模型。</p>
+
+<h3>任务时序概览</h3>
+<p>一次任务从提交、入队、八阶段执行到结果回调的时序如下。图中省略 LOOP_CHECK 的逐次介入；任务状态经 TaskRepository 写入 Redis。</p>
+
+
+<div class="mermaid">sequenceDiagram
+    autonumber
+    participant User as 用户/调用方
+    participant API as API/MCP接口
+    participant TF as TaskFactory
+    participant Q as 任务队列
+    participant WP as AsyncTaskProcessor
+    participant WF as Workflow
+    participant Parser as 剧本解析
+    participant Assets as 资产计划
+    participant Shot as 镜头拆分
+    participant Split as 片段切割
+    participant Prompt as 提示词转换
+    participant Router as 模型路由
+    participant QA as 质量审计
+    participant CG as 连续性守护
+    participant Redis as Redis
+    participant Callback as 回调服务
+    User-&gt;&gt;API: 1. 提交剧本
+    API-&gt;&gt;TF: 2. 创建任务
+    TF-&gt;&gt;Redis: 3. 保存任务状态(PENDING)
+    TF--&gt;&gt;API: 4. 返回task_id
+    API--&gt;&gt;User: 5. 返回task_id
+    TF-&gt;&gt;Q: 6. 任务入队(按优先级)
+    Q--&gt;&gt;TF: 7. 入队成功
+    TF-&gt;&gt;Redis: 8. 更新状态(PROCESSING)
+    loop 并发控制
+        WP-&gt;&gt;Q: 9. 拉取任务
+        Q--&gt;&gt;WP: 10. 返回任务
+        WP-&gt;&gt;WF: 11. 启动工作流
+    end
+    WF-&gt;&gt;Parser: 12. 解析剧本
+    Parser--&gt;&gt;WF: 13. 返回ParsedScript
+    WF-&gt;&gt;Redis: 14. 保存中间结果
+    WF-&gt;&gt;Assets: 15. 生成资产计划
+    Assets--&gt;&gt;WF: 16. 返回AssetPlanDocument
+    WF-&gt;&gt;Redis: 17. 保存asset_plan.json
+    WF-&gt;&gt;Shot: 18. 拆分镜头
+    Shot--&gt;&gt;WF: 19. 返回ShotSequence
+    WF-&gt;&gt;Split: 20. 切割片段
+    Split--&gt;&gt;WF: 21. 返回FragmentSequence
+    WF-&gt;&gt;Prompt: 22. 生成提示词
+    Prompt--&gt;&gt;WF: 23. 返回AIVideoInstructions
+    WF-&gt;&gt;Router: 24. 路由目标模型
+    Router--&gt;&gt;WF: 25. 返回RoutePlan
+    WF-&gt;&gt;Redis: 26. 保存prompt_converter_result.json
+    WF-&gt;&gt;QA: 27. 质量审计
+    QA-&gt;&gt;QA: 28. 11 项规则检查 + LLM 审查
+    QA--&gt;&gt;WF: 29. 返回AuditReport
+    alt 审查通过
+        WF-&gt;&gt;CG: 30. 连续性检查
+        CG--&gt;&gt;WF: 31. 检查通过
+    else 需要修复
+        WF-&gt;&gt;WF: 32. 写入 state.repair_params
+        Note over WF,Prompt: NEEDS_REPAIR 返回提示词转换阶段重新生成
+    end
+    WF-&gt;&gt;WF: 33. 组装最终结果
+    WF-&gt;&gt;Redis: 34. 保存结果(SUCCESS)
+    WF-&gt;&gt;Callback: 35. 触发回调(如有)
+    WF--&gt;&gt;WP: 36. 返回结果
+    WP--&gt;&gt;TF: 37. 任务完成
+    User-&gt;&gt;API: 38. 查询结果
+    API-&gt;&gt;TF: 39. 获取结果
+    TF-&gt;&gt;Redis: 40. 读取结果
+    Redis--&gt;&gt;TF: 41. 返回结果
+    TF--&gt;&gt;API: 42. 返回TaskResponse
+    API--&gt;&gt;User: 43. 返回分镜数据</div>
+
+
+<h2>三级循环防护</h2>
+<p>三个独立计数器分别约束节点自旋、阶段重试与全局预算，任一触顶即熔断。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">层级</th>
+<th style="text-align:left">计数器</th>
+<th style="text-align:left">上限</th>
+<th style="text-align:left">递增时机</th>
+<th style="text-align:left">触顶后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">节点级</td>
+<td style="text-align:left"><code>node_current_loops</code></td>
+<td style="text-align:left"><code>node_max_loops</code>（2~5）</td>
+<td style="text-align:left">各阶段决策函数每次进入当前节点</td>
+<td style="text-align:left">拆分 / 分段 / 路由转人工，其余 FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">阶段级</td>
+<td style="text-align:left"><code>stage_current_retries</code></td>
+<td style="text-align:left"><code>stage_max_retries</code>（2~3）</td>
+<td style="text-align:left">质量不达标、需带修复参数重来</td>
+<td style="text-align:left">转人工或修复</td>
+</tr>
+<tr>
+<td style="text-align:left">全局级</td>
+<td style="text-align:left"><code>global_current_loops</code></td>
+<td style="text-align:left"><code>max_total_loops × 2</code>（默认 40）</td>
+<td style="text-align:left">每次经过 LOOP_CHECK</td>
+<td style="text-align:left">直接 FAILED</td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">节点</th>
+<th style="text-align:left"><code>node_max_loops</code></th>
+<th style="text-align:left"><code>stage_max_retries</code></th>
+<th style="text-align:left">节点超限后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">转人工</td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">转人工</td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">转人工</td>
+</tr>
+<tr>
+<td style="text-align:left">AUDIT_QUALITY</td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">FAILED</td>
+</tr>
+<tr>
+<td style="text-align:left">ERROR_HANDLER</td>
+<td style="text-align:left">5</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">转人工</td>
+</tr>
+<tr>
+<td style="text-align:left">HUMAN_INTERVENTION</td>
+<td style="text-align:left">2</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">等待人工输入</td>
+</tr>
+</tbody>
+</table>
+
+<p><code>node_max_loops</code> 防止节点在图内打转；<code>stage_max_retries</code> 只在该阶段质量不达标、需要携带修复参数重来时才递增。另有 <code>max_continuity_retries=3</code> 控制连续性修复循环。全局计数达到上限 80% 时输出 Warning 日志；触顶后不再重试。</p>
+
+<h2>任务队列与持久化</h2>
+<p>任务按 CRITICAL &gt; HIGH &gt; NORMAL &gt; LOW 入队，AsyncTaskProcessor 按优先级拉取，并受并发信号量约束。默认 <code>max_concurrent=10</code>、<code>queue_size=1000</code>；队列为普通 <code>list</code>，入队时有序插入，<code>cancel_task</code> 按 task_id 遍历删除。</p>
+
+<p>任务记录以 <code>task_id</code> 为主键，保存状态、当前阶段、进度、结果元信息与时间戳。状态从 PENDING 进入 PROCESSING，执行结束后写入结果；<code>recover_task(task_id)</code> 可将单个任务软重置为 PENDING、阶段置为 recovered、进度归零，用于人工重新投递。</p>
+
+<p><code>get_queue_status()</code> 返回 <code>queue_length</code>、<code>queue_waiting</code>、<code>active_tasks</code>、<code>max_concurrent</code>、<code>queue_max_size</code>、<code>queue_usage_percent</code> 六个字段。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">存储</th>
+<th style="text-align:left">实现</th>
+<th style="text-align:left">内容</th>
+<th style="text-align:left">降级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">任务记录</td>
+<td style="text-align:left">TaskRepository：<code>penshot:tasks:data:{task_id}</code> + 索引集合 <code>penshot:tasks:ids</code>，TTL 86400 秒</td>
+<td style="text-align:left">状态、阶段、进度、结果元信息</td>
+<td style="text-align:left">Redis 不可用→进程内存</td>
+</tr>
+<tr>
+<td style="text-align:left">工作流检查点</td>
+<td style="text-align:left">WorkflowCheckpointer：<code>data/checkpoints/{script_id}/task_{task_id}.db</code></td>
+<td style="text-align:left">图执行位置与各阶段中间状态</td>
+<td style="text-align:left">目录不可写或依赖缺失→内存模式</td>
+</tr>
+</tbody>
+</table>
+
+<p>任务记录与工作流检查点相互独立：前者服务任务查询与恢复筛选，后者保存图执行位置与中间状态，二者不共享存储。</p>
+
+<p>启动时 <code>recover_pending_tasks(max_age_hours=2)</code> 筛选 PENDING / PROCESSING 且 2 小时内的任务，重建为 NORMAL 优先级并追加到队尾。恢复按任务起点重跑，不接检查点续跑；超窗任务不标记、不删除，等待 TTL 过期。检查点细节见<a href="/docs/checkpoint">检查点与恢复</a>。</p>
+
+<h2>质量修复闭环</h2>
+<p>质量保障采用“轻前置检测 + 重最终检测”：节点内处理格式、时长、空值等本地问题，AUDIT_QUALITY 集中做规则与 LLM 深度审查，并将问题转换为修复参数。</p>
+
+<p>前置检测与最终审查分工明确：节点内检测只处理本节点能修复的格式、时长与空值问题，避免明显不合格的产物进入下游；AUDIT_QUALITY 读取完整提示词包与路由结果，规则检查与 LLM 深度审查合并后形成报告。修复成本高于一次生成，因此只有达到修复档位才回炉，轻微问题直接放行。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">检测</th>
+<th style="text-align:left">时机</th>
+<th style="text-align:left">内容</th>
+<th style="text-align:left">修复</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">节点内基础检测</td>
+<td style="text-align:left">每个业务节点执行期间</td>
+<td style="text-align:left">格式、时长、空值</td>
+<td style="text-align:left">节点产出问题列表</td>
+</tr>
+<tr>
+<td style="text-align:left">统一深度检测</td>
+<td style="text-align:left">ROUTE_MODEL 之后</td>
+<td style="text-align:left">11 项规则 + LLM 连贯性/一致性/语义审查</td>
+<td style="text-align:left">生成修复参数，回 CONVERT_PROMPT</td>
+</tr>
+<tr>
+<td style="text-align:left">跨片段一致性</td>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">角色、道具、场景、动作、风格、时间</td>
+<td style="text-align:left">按来源阶段与严重度处理</td>
+</tr>
+</tbody>
+</table>
+
+<p>11 项规则检查覆盖：片段时长、提示词内容、提示词长度、片段数量、模型支持、外观锚点污染、契约违规、景别与提示词一致性、镜头运动与提示词一致性、风格光照冲突、资产使用。规则报告与 LLM 报告合并后，按严重度规则判定状态，并按检查通过率计算分数。</p>
+
+<p>修复参数按 <code>PipelineNode</code> 写入 <code>state.domain.repair_params</code>，节点只读取自己的键；应用成功后清理实例状态。修复重试同时计入阶段级与全局级计数器，不会无限回炉。状态按严重度规则判定：有 ERROR → <code>FAILED</code>，有 CRITICAL → <code>CRITICAL_ISSUES</code>，两个 MAJOR 或一个 MAJOR 加两个 MODERATE → <code>MAJOR_ISSUES</code>，有 MODERATE → <code>MODERATE_ISSUES</code>，有 WARNING 或检查通过率低于 90% → <code>MINOR_ISSUES</code>，全清 → <code>PASSED</code>。评分为检查通过率减去违规扣分（INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100%，按数量封顶）。MINOR 且违规不超过 3 个时放行，FAILED 但分数 ≥80 同样放行；0.4.9 起，本轮修复已如实标记“无自动策略”的中度问题不再反复触发修复；critical 或 major 超过 2 条时置 <code>needs_human_review</code>。</p>
+
+<h2>错误处理</h2>
+<p>ERROR_HANDLER 定义七类错误（NETWORK / TIMEOUT / RATE_LIMIT / VALIDATION / CONFIG / BUSINESS / UNKNOWN）、四级严重度（LOW~CRITICAL）与六种动作（RETRY / DELAY_RETRY / REPAIR / HUMAN / ABORT / IGNORE）。回退目标按错误来源映射：审查或连续性失败→CONVERT_PROMPT；循环检查失败或未知来源→PARSE_SCRIPT。资产与路由来源未列入映射表，默认回退到 PARSE_SCRIPT。</p>
+
+<p>恢复策略由错误来源决定回退目标，由严重度决定是否需要人工；ABORT 不进入错误处理，直接结束图执行。错误处理节点自身也有循环上限，避免在回退与再失败之间反复。</p>
+
+<h3>关键默认值</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">参数</th>
+<th style="text-align:left">默认值</th>
+<th style="text-align:left">所属层</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>max_concurrent</code></td>
+<td style="text-align:left">10</td>
+<td style="text-align:left">任务层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>queue_size</code></td>
+<td style="text-align:left">1000</td>
+<td style="text-align:left">任务层</td>
+</tr>
+<tr>
+<td style="text-align:left">任务记录 TTL</td>
+<td style="text-align:left">86400 秒</td>
+<td style="text-align:left">任务层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_age_hours</code></td>
+<td style="text-align:left">2 小时</td>
+<td style="text-align:left">任务层</td>
+</tr>
+<tr>
+<td style="text-align:left">LLM <code>timeout</code></td>
+<td style="text-align:left">300 秒（默认 gpt-4o 配置）</td>
+<td style="text-align:left">智能体层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>InputState.timeout</code></td>
+<td style="text-align:left">600 秒</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>workflow_timeout</code></td>
+<td style="text-align:left">1800 秒（仅在未传 timeout 时兜底）</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_fragment_duration</code></td>
+<td style="text-align:left">5.0 秒</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>duration_split_threshold</code></td>
+<td style="text-align:left">5.5 秒</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_total_loops × 2</code></td>
+<td style="text-align:left">40</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_continuity_retries</code></td>
+<td style="text-align:left">3</td>
+<td style="text-align:left">工作流层</td>
+</tr>
+</tbody>
+</table>
+
+<p>以下问题均可在当前版本复现，部署前应逐项评估；标注为“未接通”的路径不会自动回退。</p>
+
+<h2>当前限制</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">限制</th>
+<th style="text-align:left">表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">超时保护不完整</td>
+<td style="text-align:left"><code>asyncio.wait_for</code> 包裹的是同步 <code>workflow.invoke()</code>，会阻塞事件循环，超时可能不触发；实际兜底为 LLM <code>timeout</code> 与循环上限，生产环境宜加进程级看门狗</td>
+</tr>
+<tr>
+<td style="text-align:left">检查点不参与恢复</td>
+<td style="text-align:left">检查点会随图编译写入，但恢复流程仍从任务起点重跑，没有按 thread_id 续跑的接口</td>
+</tr>
+<tr>
+<td style="text-align:left">恢复语义有限</td>
+<td style="text-align:left">超过 2 小时的任务静默跳过；恢复后优先级统一为 NORMAL 并追加队尾</td>
+</tr>
+<tr>
+<td style="text-align:left">循环告警口径不一</td>
+<td style="text-align:left">节点级与全局级 80% 预警共用 <code>loop_warning_issued</code>，仅先触发者报警；节点超限判定使用 <code>&gt;=</code></td>
+</tr>
+<tr>
+<td style="text-align:left">全局上限推导偏差</td>
+<td style="text-align:left"><code>global_max_loops</code> 实为 <code>max_total_loops × 2</code>（默认 40），与“各节点上限之和”的注释不一致</td>
+</tr>
+<tr>
+<td style="text-align:left">资产失败不阻断</td>
+<td style="text-align:left">资产生成未启用或全部失败时继续主流程，只保留提示词并由首帧指令兜底；不会因资产缺失中止任务</td>
+</tr>
+<tr>
+<td style="text-align:left">能力注册表为静态</td>
+<td style="text-align:left">模型能力（时长、图生视频、镜头控制）写死在代码中，新模型需改代码或扩展注册表后重新部署</td>
+</tr>
+<tr>
+<td style="text-align:left">队列不跨进程</td>
+<td style="text-align:left"><code>AsyncTaskProcessor</code> 为进程内优先级队列，多副本部署时各进程独立调度，队列不共享</td>
+</tr>
+</tbody>
+</table>
+
+<p>实现细节与源码入口见 <a href="https://github.com/neopen/story-shot-agent">GitHub 仓库</a>；节点级规则见<a href="/docs/nodes">工作流节点</a>，跨片段一致性见<a href="/docs/consistency">一致性策略</a>。</p>

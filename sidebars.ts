@@ -1,19 +1,50 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 const sidebars: SidebarsConfig = {
-  tutorialSidebar: [
-    'intro',
+  mainSidebar: [
+    'overview',
     {
       type: 'category',
-      label: 'Get started',
-      items: ['getting-started/installation', 'getting-started/quickstart'],
+      label: '开始使用',
+      collapsible: true,
+      collapsed: false,
+      items: ['quick-start', 'docker', 'changelog'],
     },
     {
       type: 'category',
-      label: 'Guides',
-      items: ['guides/configuration', 'guides/architecture'],
+      label: '核心设计',
+      collapsible: true,
+      collapsed: false,
+      items: [
+        'architecture',
+        'nodes',
+        'consistency',
+        'checkpoint',
+        'core-implementation',
+        'dev-guide',
+      ],
     },
-    'api/overview',
+    {
+      type: 'category',
+      label: '进阶能力',
+      collapsible: true,
+      collapsed: false,
+      items: ['asset-handoff', 'model-routing', 'first-frame'],
+    },
+    {
+      type: 'category',
+      label: '集成与接口',
+      collapsible: true,
+      collapsed: false,
+      items: ['integration', 'mcp'],
+    },
+    {
+      type: 'category',
+      label: '检索与记忆',
+      collapsible: true,
+      collapsed: false,
+      items: ['memory', 'rag-knowledge-base'],
+    },
   ],
 };
 

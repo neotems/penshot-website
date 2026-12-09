@@ -1,0 +1,26 @@
+{
+  "version.label": {
+    "message": "Next",
+    "description": "The label for version current"
+  },
+  "sidebar.mainSidebar.category.开始使用": {
+    "message": "Getting started",
+    "description": "The label for category '开始使用' in sidebar 'mainSidebar'"
+  },
+  "sidebar.mainSidebar.category.核心设计": {
+    "message": "Core design",
+    "description": "The label for category '核心设计' in sidebar 'mainSidebar'"
+  },
+  "sidebar.mainSidebar.category.进阶能力": {
+    "message": "Advanced",
+    "description": "The label for category '进阶能力' in sidebar 'mainSidebar'"
+  },
+  "sidebar.mainSidebar.category.集成与接口": {
+    "message": "Integration",
+    "description": "The label for category '集成与接口' in sidebar 'mainSidebar'"
+  },
+  "sidebar.mainSidebar.category.检索与记忆": {
+    "message": "Retrieval & memory",
+    "description": "The label for category '检索与记忆' in sidebar 'mainSidebar'"
+  }
+}

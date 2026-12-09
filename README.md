@@ -1,87 +1,61 @@
-# Developer Product Website Template
+# PenShot 官网
 
-A clean, responsive Docusaurus template for open-source components and developer products.
+PenShot（`story-shot-agent`）的官方文档与产品站，基于 Docusaurus 构建。
 
-## Included
+把任意长度的剧本拆成 5 秒级、视觉连贯的 AI 视频分镜提示词包，附带资产计划与模型路由，输出可直接投喂 Sora、Veo、Runway、可灵。
 
-- Product-focused landing page with product cards and a simple architecture overview
-- Documentation site with a compact sidebar and readable Markdown layout
-- Light and dark themes, including system preference support
-- Simplified Chinese and English locale switching
-- Responsive desktop and mobile layouts
-- GitHub Pages deployment workflow
-- Starter docs in both locales
+## 内容范围
 
-## Requirements
+- 首页：产品定位、八阶段流水线、能力矩阵、集成入口与文档导航
+- 文档：17 篇中文文档 + 英文翻译，覆盖概览、快速开始、架构、节点、一致性、资产交接、模型路由、接入与记忆等
+- 多语言：默认简体中文，可切换 English
+- 多版本：`Next`（开发中）+ `0.4.9`（稳定快照）
+- 多主题：亮色 / 暗色 / 跟随系统
+- 本地全文检索、Mermaid 图示、代码高亮
+
+## 环境要求
 
 - Node.js 18+
 - npm
 
-## Run locally
+## 本地开发
 
 ```bash
 npm install
 npm start
 ```
 
-The default locale is English. Use the locale switcher in the navbar to switch to Simplified Chinese.
+默认语言为简体中文，可在导航栏切换语言、版本与主题。
 
-## Build
+## 构建
 
 ```bash
 npm run build
 ```
 
-## Customize before publishing
+构建产物输出到 `build/`，包含 `zh-Hans` 与 `en` 两套静态站点。
 
-1. Update `title`, `url`, `baseUrl`, `organizationName`, and `projectName` in `docusaurus.config.ts`.
-2. Replace `Your Product` and the sample copy in `src/pages/index.tsx`.
-3. Update product cards in the `products` array in `src/pages/index.tsx`.
-4. Replace the GitHub links and edit URLs.
-5. Replace the sample documentation in `docs/` and `i18n/zh-Hans/`.
-6. Add your real logo and favicon under `static/img/`.
+## 维护说明
 
-## GitHub Pages setup
+- 文档源文件位于 `docs/`（当前 `Next` 版本）；发布新版本时执行 `npm run docusaurus docs:version <version>` 生成对应快照。
+- 英文翻译位于 `i18n/en/docusaurus-plugin-content-docs/`。
+- 文档使用 `markdown.format: 'md'`（CommonMark）以保留原始 HTML 表格与段落；Mermaid 图示以 `<pre class="mermaid">` 原始 HTML 内嵌，由 `src/clientModules/mermaidInit.js` 在客户端渲染。
+- 首页与全局视觉样式位于 `src/css/custom.css` 与 `src/css/homepage.css`。
 
-In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+## 部署
 
-For a project site hosted at `https://ORG.github.io/REPO/`, set:
+GitHub Pages：在仓库设置中将 **Pages → Build and deployment → Source** 设为 **GitHub Actions**。
 
-```ts
-url: 'https://ORG.github.io',
-baseUrl: '/REPO/',
-```
+- 自定义域名（`https://shot.helpenx.com`）：`url: 'https://shot.helpenx.com'`，`baseUrl: '/'`。
+- 项目页（`https://ORG.github.io/REPO/`）：`url: 'https://ORG.github.io'`，`baseUrl: '/REPO/'`。
 
-For a custom domain such as `docs.example.com`, set:
+## 链接
 
-```ts
-url: 'https://docs.example.com',
-baseUrl: '/',
-```
-
-Add the custom domain in GitHub Pages settings and configure the corresponding DNS records.
-
-## Documentation ownership recommendation
-
-Keep normative specifications, schemas, API source definitions, and development instructions in the component's own repository. Use this website repository for the public product narrative, getting-started guides, cross-component guides, and curated documentation. Link or sync source documentation rather than maintaining duplicate specifications.
-
-## Notes
-
-- The template uses Docusaurus classic preset.
-- Search UI is included in the navbar configuration; to enable full-text search, add a search provider such as Algolia DocSearch or a compatible local search plugin.
-- The sample product names and links are placeholders.
-
-
+- 源码：https://github.com/neopen/story-shot-agent
+- PyPI：https://pypi.org/project/penshot/
+- Docker Hub：https://hub.docker.com/r/neotems/penshot
 
 ## License
 
-This project is licensed under the
-Creative Commons Attribution 4.0 International License (CC BY 4.0).
-
-You are free to share and adapt this project for any purpose,
-including commercial use, provided that appropriate attribution
-is given.
-
-See the [LICENSE](LICENSE) file or
-https://creativecommons.org/licenses/by/4.0/
-for the full license terms.
+- 本官网内容（文案、文档、视觉资源）采用 [CC BY 4.0](LICENSE) 许可。
+- PenShot 组件本体（`story-shot-agent`）采用 Apache-2.0 许可，详见组件仓库。
