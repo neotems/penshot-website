@@ -1,0 +1,927 @@
+---
+title: "工作流节点"
+sidebar_label: "工作流节点"
+description: "PenShot 八个业务节点的职责、输入输出、核心规则与失败处理：剧本解析、资产生成、镜头拆分、视频分段、指令转换、模型路由、质量审查与连续性守护。"
+keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视频分段","指令转换","模型路由","质量审查","连续性守护","多智能体"]
+---
+
+<p>PenShot 的八段工作流由 LangGraph 编排：每个业务节点完成一次内容生产，经决策函数返回八种状态之一，再进入下一节点、重试、修复或转人工。</p>
+
+<h2>节点总览</h2>
+<p>业务节点按“解析→资产计划→拆分→切割→转换→模型路由→审计→守护”顺序执行；拆分、切割、转换、路由成功后先经过 LOOP_CHECK，错误处理与人工干预为全局兜底。</p>
+
+
+<div class="mermaid">graph TD
+    Start[开始/剧本输入] --&gt; Parse[剧本解析]
+    Parse --&gt; Decision1{解析结果判断}
+    Decision1 --&gt;|SUCCESS| Assets[资产计划]
+    Decision1 --&gt;|NEEDS_RETRY| Parse
+    Decision1 --&gt;|NEEDS_HUMAN| Human[人工干预]
+    Decision1 --&gt;|FAILED| Error[错误处理]
+    Assets --&gt; DecisionA{资产结果判断}
+    DecisionA --&gt;|SUCCESS/VALID| Split[镜头拆分]
+    DecisionA --&gt;|NEEDS_HUMAN| Human
+    DecisionA --&gt;|FAILED| Error
+    Split --&gt; Decision2{拆分结果判断}
+    Decision2 --&gt;|SUCCESS| Loop{循环检查&lt;br/&gt;LOOP_CHECK}
+    Decision2 --&gt;|NEEDS_RETRY/NEEDS_REPAIR| Split
+    Decision2 --&gt;|FAILED| Error
+    Loop --&gt;|阶段推进| Fragment[片段切割]
+    Fragment --&gt; Decision3{分段结果判断}
+    Decision3 --&gt;|SUCCESS| Loop
+    Decision3 --&gt;|NEEDS_RETRY/NEEDS_REPAIR| Fragment
+    Decision3 --&gt;|NEEDS_HUMAN| Human
+    Decision3 --&gt;|FAILED| Error
+    Loop --&gt;|阶段推进| Prompt[提示词转换]
+    Prompt --&gt; DecisionP{生成结果判断}
+    DecisionP --&gt;|SUCCESS/VALID| Route[模型路由]
+    DecisionP --&gt;|NEEDS_RETRY/NEEDS_REPAIR| Prompt
+    DecisionP --&gt;|FAILED| Error
+    Route --&gt; DecisionR{路由结果判断}
+    DecisionR --&gt;|SUCCESS/VALID| Loop
+    DecisionR --&gt;|NEEDS_RETRY/NEEDS_REPAIR| Route
+    DecisionR --&gt;|NEEDS_HUMAN| Human
+    DecisionR --&gt;|FAILED| Error
+    Loop --&gt;|阶段推进| Audit[质量审计]
+    Audit --&gt; Decision4{审查结果判断}
+    Decision4 --&gt;|SUCCESS| Continuity[连续性守护]
+    Decision4 --&gt;|VALID| Continuity
+    Decision4 --&gt;|NEEDS_RETRY/NEEDS_REPAIR| Prompt
+    Decision4 --&gt;|NEEDS_HUMAN| Human
+    Decision4 --&gt;|FAILED| Error
+    Continuity --&gt; Decision5{连续性判断}
+    Decision5 --&gt;|SUCCESS/VALID| Output[生成输出]
+    Decision5 --&gt;|按来源修复| FixNode[解析/拆分/切割/转换]
+    Decision5 --&gt;|NEEDS_HUMAN| Human
+    Decision5 --&gt;|FAILED| Error
+    Output --&gt; End[工作流完成]
+    Error --&gt; DecisionE{错误处理判断}
+    DecisionE --&gt;|按来源回退| Node[对应阶段节点]
+    DecisionE --&gt;|NEEDS_HUMAN| Human
+    DecisionE --&gt;|ABORT| End
+    Human --&gt; DecisionH{人工决策判断}
+    DecisionH --&gt;|SUCCESS/VALID| Output
+    DecisionH --&gt;|NEEDS_RETRY| Parse
+    DecisionH --&gt;|NEEDS_REPAIR| Prompt
+    DecisionH --&gt;|NEEDS_ASSET_EDIT| Assets
+    DecisionH --&gt;|ABORT| End
+    DecisionH --&gt;|FAILED| Error
+    style Start fill:#4CAF50,color:white
+    style End fill:#F44336,color:white
+    style Human fill:#FF9800,color:black
+    style Error fill:#9E9E9E,color:white
+    style Loop fill:#FFEB3B,color:black
+    style Parse fill:#2196F3,color:white
+    style Assets fill:#2196F3,color:white
+    style Split fill:#2196F3,color:white
+    style Fragment fill:#2196F3,color:white
+    style Prompt fill:#2196F3,color:white
+    style Route fill:#2196F3,color:white
+    style Audit fill:#2196F3,color:white
+    style Continuity fill:#2196F3,color:white
+    style Output fill:#4CAF50,color:white</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">阶段</th>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+<th style="text-align:left">关键处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left">原始文本</td>
+<td style="text-align:left"><code>ParsedScript</code></td>
+<td style="text-align:left">六格式识别、LLM 提取、五维评分</td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">结构化剧本 + 契约</td>
+<td style="text-align:left"><code>AssetPlanDocument</code></td>
+<td style="text-align:left">资产规格、使用范围、可选出图、回填清单</td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left"><code>ParsedScript</code></td>
+<td style="text-align:left"><code>ShotSequence</code></td>
+<td style="text-align:left">元素分组、景别判定、时长估算</td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left"><code>ShotSequence</code></td>
+<td style="text-align:left"><code>FragmentSequence</code></td>
+<td style="text-align:left">超阈值切分、连续性注释</td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left"><code>FragmentSequence</code></td>
+<td style="text-align:left"><code>AIVideoInstructions</code></td>
+<td style="text-align:left">双语提示词、音频提示词、负面词、模板召回</td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left"><code>AIVideoInstructions</code> + 契约</td>
+<td style="text-align:left"><code>RoutePlan</code></td>
+<td style="text-align:left">能力适配、规则路由、图生视频首帧、阻塞标记</td>
+</tr>
+<tr>
+<td style="text-align:left">AUDIT_QUALITY</td>
+<td style="text-align:left"><code>AIVideoInstructions</code> + 路由</td>
+<td style="text-align:left"><code>QualityAuditReport</code></td>
+<td style="text-align:left">11 项规则 + LLM 审查、按严重度判定状态、修复结论</td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">各阶段产物 + 契约</td>
+<td style="text-align:left"><code>ContinuityCheckResult</code></td>
+<td style="text-align:left">六项基础检查 + 契约锚点/跨块/风格漂移、签名去重、按来源修复</td>
+</tr>
+</tbody>
+</table>
+
+
+<div class="mermaid">sequenceDiagram
+    autonumber
+    participant User as 用户
+    participant System as 流程编排器
+    participant Parser as 剧本解析
+    participant Assets as 资产计划
+    participant Splitter as 镜头拆分
+    participant Fragmenter as 片段切割
+    participant Converter as 提示词转换
+    participant Router as 模型路由
+    participant Auditor as 质量审计
+    participant Guardian as 连续性守护
+    User-&gt;&gt;System: 提交剧本
+    System-&gt;&gt;Parser: 解析剧本
+    Parser--&gt;&gt;System: 结构化剧本
+    System-&gt;&gt;Assets: 生成资产计划
+    Assets--&gt;&gt;System: AssetPlanDocument
+    System-&gt;&gt;Splitter: 镜头拆分
+    Splitter--&gt;&gt;System: 镜头序列
+    System-&gt;&gt;Fragmenter: 片段切割
+    Fragmenter--&gt;&gt;System: 片段序列
+    System-&gt;&gt;Converter: 生成提示词
+    Converter--&gt;&gt;System: Prompt序列
+    System-&gt;&gt;Router: 路由目标模型
+    Router--&gt;&gt;System: RoutePlan
+    System-&gt;&gt;Auditor: 质量审计
+    Auditor--&gt;&gt;System: 审查报告
+    alt 审查不通过
+        System--&gt;&gt;Converter: 携带修复参数重生成
+    end
+    System-&gt;&gt;Guardian: 连续性检查
+    Guardian--&gt;&gt;System: 检查结果
+    alt 发现问题且可修复
+        System--&gt;&gt;Splitter: 按来源回到拆分/切割/转换
+    end
+    System--&gt;&gt;User: 返回AI指令 + 资产计划 + 路由结果</div>
+
+
+<p>决策语义与路由表见<a href="/docs/core-design/architecture">技术架构</a>。节点内部失败不直接抛异常，而是转为问题列表或错误对象，由决策函数决定重试、修复、人工或中止。</p>
+
+<p>各节点产物统一挂在 <code>state.domain</code>，键名与阶段对应；片段 ID 以 <code>frag_</code> 开头，元素缺失 ID 时按 <code>elem_{场景序号}_{元素序号}</code> 补全。节点只读取上游产物与属于自己的修复参数，不修改其他节点的键。</p>
+
+<h2>剧本解析 PARSE_SCRIPT</h2>
+<p>将任意格式剧本统一为结构化中间表示，只提取语义元素，不写入时间信息；时长完全交给下游镜头拆分。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[原始剧本文本]
+    end
+    subgraph Process[解析流程]
+        B[格式识别&lt;br/&gt;正则规则] --&gt; C[匹配对应系统提示词&lt;br/&gt;六种格式分流]
+        C --&gt; D[LLM语义解析]
+        D --&gt; E[构建Pydantic模型&lt;br/&gt;ID生成/字段补全]
+        E --&gt; F[五维完整性评分]
+    end
+    subgraph Output
+        G[结构化剧本&lt;br/&gt;ParsedScript]
+    end
+    A --&gt; B --&gt; G</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">原始剧本文本（自然语言、标准剧本、AI 分镜等）</td>
+<td style="text-align:left"><code>ParsedScript</code>：<code>metadata</code>、<code>title</code>、<code>characters</code>、<code>scenes</code>、<code>global_metadata</code>、<code>stats</code></td>
+</tr>
+</tbody>
+</table>
+
+<h3>格式识别</h3>
+<p><code>_detect_script_format</code> 用正则按优先级分类，命中后选择对应的系统提示词；全部不命中时退回通用提示词，不报错。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">优先级</th>
+<th style="text-align:left">判定规则</th>
+<th style="text-align:left">结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">1</td>
+<td style="text-align:left"><code>INT.</code> / <code>EXT.</code> / <code>内景</code> / <code>外景</code> / <code>场景N：</code></td>
+<td style="text-align:left"><code>STANDARD_SCRIPT</code></td>
+</tr>
+<tr>
+<td style="text-align:left">2</td>
+<td style="text-align:left"><code>镜头N</code> / <code>shot N</code> / <code>分镜N</code> / <code>画面描述：</code></td>
+<td style="text-align:left"><code>AI_STORYBOARD</code></td>
+</tr>
+<tr>
+<td style="text-align:left">3</td>
+<td style="text-align:left"><code>场景：</code> / <code>地点：</code> / <code>时间：</code> / <code>角色：</code></td>
+<td style="text-align:left"><code>STRUCTURED_SCENE</code></td>
+</tr>
+<tr>
+<td style="text-align:left">4</td>
+<td style="text-align:left"><code>角色：台词</code> 行数占比 &gt; 70%</td>
+<td style="text-align:left"><code>DIALOGUE_ONLY</code></td>
+</tr>
+<tr>
+<td style="text-align:left">5</td>
+<td style="text-align:left">句号 / 感叹号 / 问号数量 &gt; 冒号 / 引号数量</td>
+<td style="text-align:left"><code>NATURAL_LANGUAGE</code></td>
+</tr>
+<tr>
+<td style="text-align:left">6</td>
+<td style="text-align:left">以上均不命中</td>
+<td style="text-align:left"><code>MIXED_FORMAT</code></td>
+</tr>
+</tbody>
+</table>
+
+<h3>质量评估与校验</h3>
+<p><code>_evaluate_completeness</code> 给出五维加权分：场景 0.25、角色 0.25、对话 0.20、动作 0.20、总体覆盖率 0.10；再按 <code>min(0.2, 问题数 × 0.05)</code> 扣分。元素 <code>sequence</code> 汇总后校验是否为 1…N，不连续只记 Warning，不阻断流程；缺失 <code>id</code> 时按 <code>elem_{场景序号}_{元素序号}</code> 补全。</p>
+
+<p>解析阶段同时写入全局风格锚点与溯源信息（<code>style_anchor_provenance</code>），供资产计划与提示词转换复用。失败与降级：结果为空或完整性过低时，<code>decide_after_parsing</code> 路由回本节点重试；正则漏判退回 <code>MIXED_FORMAT</code> 通用提示词；没有原文偏移量回溯，<code>sequence</code> 的正确性依赖 LLM 输出质量。</p>
+
+<h2>资产计划 GENERATE_ASSETS</h2>
+<p>把角色、道具、场景转换为可复用的资产锚点规格，默认<strong>只产出声明式计划</strong>，不调用任何外部文生图服务；同时接受下游回填的资产清单，把声明式 <code>asset_id</code> 绑定到真实资产引用。字段、两种接入方式与人工编辑流程见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[结构化剧本 + 一致性契约]
+        B[下游 asset_manifest 可选]
+    end
+    subgraph Process[计划流程]
+        C[角色三视图规格&lt;br/&gt;front/side/back] --&gt; E[道具状态变体&lt;br/&gt;按片段顺序推导]
+        D[道具静帧规格] --&gt; E
+        F[场景锚点规格] --&gt; E
+        E --&gt; G{资产清单已回填?}
+        G --&gt;|是| H[应用绑定&lt;br/&gt;asset_ref / 校验]
+        G --&gt;|否| I[保持 pending]
+        H --&gt; J[可选真实出图&lt;br/&gt;image.enabled]
+        I --&gt; J
+    end
+    subgraph Output
+        K[asset_plan + asset_manifest&lt;br/&gt;+ asset_generation_report]
+    end
+    A --&gt; C
+    B --&gt; H
+    J --&gt; K</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">资产类型</th>
+<th style="text-align:left">ID 前缀</th>
+<th style="text-align:left">内容</th>
+<th style="text-align:left">使用范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>character_sheet</code></td>
+<td style="text-align:left"><code>char_</code></td>
+<td style="text-align:left">角色三视图，视角 <code>front</code> / <code>side</code> / <code>back</code>，锁定身份</td>
+<td style="text-align:left"><code>usage.characters</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>prop</code></td>
+<td style="text-align:left"><code>prop_</code></td>
+<td style="text-align:left">关键道具静帧，可带状态变体（如 crumpled → balled）</td>
+<td style="text-align:left"><code>usage.fragments</code>、<code>usage.scenes</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>scene</code></td>
+<td style="text-align:left"><code>scene_</code></td>
+<td style="text-align:left">场景锚点静帧，承载地点、时间与光照</td>
+<td style="text-align:left"><code>usage.scenes</code></td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">状态</th>
+<th style="text-align:left">含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>pending</code></td>
+<td style="text-align:left">仅声明，等待下游执行器生成</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>generated</code></td>
+<td style="text-align:left">已生成并落盘，<code>asset_ref</code> 可用</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>failed</code></td>
+<td style="text-align:left">生成失败，原因写入报告</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>skipped</code></td>
+<td style="text-align:left">已有可用资产，跳过重复生成</td>
+</tr>
+</tbody>
+</table>
+
+<p>每个资产以 <code>AssetSpec</code> 描述：<code>asset_id</code>、<code>asset_type</code>、<code>owner_name</code>、正负提示词、尺寸、视角、使用范围、连续性约束（<code>identity_lock</code>、<code>preferred_view</code>、建议 seed）与状态。计划整体序列化为 <code>AssetPlanDocument</code>，带 <code>schema_version</code>、<code>style_anchor</code> 与资产列表，写入 <code>asset_plan.json</code>。</p>
+
+<p>报告 <code>AssetGenerationReport</code> 记录 <code>mode</code>（<code>plan</code> / <code>manifest</code> / <code>generated</code>）、供应商、总数、成功/失败/待生成/跳过数量、回填应用数量与错误。无论是否启用出图，<code>asset_plan.json</code> 与 <code>asset_generation_report.json</code> 都会落盘；资产失败不阻断主流程，由下游首帧指令兜底。真实出图默认关闭（<code>image.default.enabled=false</code>），开启后由 <code>ImageClientExecutionAdapter</code> 调用文生图客户端。</p>
+
+<p>回填清单 <code>AssetManifest</code> 支持 <code>bindings</code> 与 <code>asset_id_map</code>（下游改名映射），并兼容下游直接写 <code>assets</code> 的格式。绑定包含 <code>asset_id</code>、<code>view</code>、<code>asset_ref</code>、<code>model</code>、<code>seed</code>、<code>checksum</code>、<code>revision</code> 与错误信息；引用会做格式校验，非法引用降级为警告。</p>
+
+<p>失败与降级：计划生成失败或未启用出图时，资产保持 <code>pending</code> 并继续拆分；同一角色只保留首值外观锚点，后续服装变化进入 <code>outfit_sequence</code>，不会覆盖首次身份特征。</p>
+
+<h2>镜头拆分 SEGMENT_SHOT</h2>
+<p>把场景中的元素序列划分为视觉独立的镜头，并给出景别与时长。LLM 与规则两种实现共享 <code>ShotSequence</code> 输出，由 <code>ShotSegmenterFactory</code> 按 <code>enable_llm</code> 选择。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[结构化剧本]
+    end
+    subgraph Process[拆分流程]
+        B[场景遍历] --&gt; C[元素序列分组]
+        C --&gt; D{合并判断}
+        D --&gt;|连续对话且同角色| E[合并进当前镜头]
+        D --&gt;|连续动作（默认不合并）| F[创建新镜头]
+        D --&gt;|对话后短动作&lt;3秒| E
+        E --&gt; G[镜头类型判定]
+        F --&gt; G
+        G --&gt; H[时长估算器覆写]
+        H --&gt; I[增强器后处理]
+    end
+    subgraph Output
+        J[镜头序列JSON]
+    end
+    A --&gt; B --&gt; J</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>ParsedScript</code> 的场景与元素</td>
+<td style="text-align:left"><code>ShotSequence</code>：镜头 <code>id</code>、<code>scene_id</code>、<code>description</code>、<code>start_time</code>、<code>duration</code>、<code>shot_type</code>、<code>main_character</code>、<code>element_ids</code></td>
+</tr>
+</tbody>
+</table>
+
+<h3>规则模式</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">判断</th>
+<th style="text-align:left">条件</th>
+<th style="text-align:left">结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">连续对话</td>
+<td style="text-align:left">两个 DIALOGUE 且角色相同</td>
+<td style="text-align:left">合并进同一镜头</td>
+</tr>
+<tr>
+<td style="text-align:left">连续动作</td>
+<td style="text-align:left">两个 ACTION 且角色相同</td>
+<td style="text-align:left">默认不合并（<code>merge_consecutive_actions=False</code>）</td>
+</tr>
+<tr>
+<td style="text-align:left">对话后短动作</td>
+<td style="text-align:left">DIALOGUE 后紧跟 &lt;3.0 秒的 ACTION</td>
+<td style="text-align:left">合并</td>
+</tr>
+</tbody>
+</table>
+
+<p>景别判定：组内含对话→特写 <code>close_up</code>；含场景描述→全景 <code>wide_shot</code>；其余→中景 <code>medium_shot</code>。<code>ShotType</code> 枚举共 13 种，提示词列出 8 种使用场景供 LLM 选择。</p>
+
+<h3>时长估算</h3>
+<p>LLM 给出的时长只作草案，拆分完成后 <code>estimator_factory.estimate_sequence()</code> 会覆写 <code>shot.duration</code>。动作估算器按中景基准 2.8 秒起算，叠加描述复杂度、速度关键词、场景情绪、角色特征，再与 <code>ActionDurationEstimatorTool</code> 结果按 0.4 : 0.6 加权，最后 clamp 到景别区间。<code>DurationEnhancer</code> 负责边界校准、情感特写至少 3.0 秒、开场/结尾 ×1.2、连续同型镜头错开 0.3 秒。</p>
+
+<p>时长估算后还会做一轮分镜自检：镜头类型是否单一、是否存在相邻重复镜头、角色是否都有镜头覆盖。角色覆盖不仅看 <code>main_character</code>，也统计镜头内元素归属的角色；画外音或电话另一端等“仅声音角色”按台词元素计入，不再被误报为缺席（<code>character_not_in_shots</code>）。</p>
+
+<p>失败与降级：估算器是关键词与固定系数规则，不感知语义；<code>merge_consecutive_actions=False</code> 会把连续动作拆成多个镜头；增强器中 climax / transition 的节奏系数尚未被引用，当前仅 opening / ending 生效。</p>
+
+<h2>片段切割 SPLIT_VIDEO</h2>
+<p>把超长镜头切分为符合单段时长上限的片段，并把镜头级连续性信息写入片段注释。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[镜头序列]
+    end
+    subgraph Process[分段流程]
+        B[镜头遍历] --&gt; C{时长判断}
+        C --&gt;|≤阈值5.5秒| D[直接成段]
+        C --&gt;|&gt;阈值 且 LLM模式| E[LLM语义切分]
+        C --&gt;|&gt;阈值 且 规则模式| F[数学均分&lt;br/&gt;最多3段]
+        E --&gt; G[校验与时长微调]
+        F --&gt; G
+        D --&gt; H[连续性注解]
+        G --&gt; H
+    end
+    subgraph Output
+        I[片段序列JSON]
+    end
+    A --&gt; B --&gt; I</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>ShotSequence</code></td>
+<td style="text-align:left"><code>FragmentSequence</code>：<code>frag_*</code>、<code>shot_id</code>、<code>element_ids</code>、<code>start_time</code>、<code>duration</code>、<code>description</code>、<code>continuity_notes</code></td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">配置</th>
+<th style="text-align:left">默认值</th>
+<th style="text-align:left">作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>duration_split_threshold</code></td>
+<td style="text-align:left">5.5 秒</td>
+<td style="text-align:left">超过才触发切分，留 0.5 秒容差</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>max_fragment_duration</code></td>
+<td style="text-align:left">5.0 秒</td>
+<td style="text-align:left">单片段目标上限</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>min_fragment_duration</code></td>
+<td style="text-align:left">1.0 秒</td>
+<td style="text-align:left">提示词进一步要求不低于 1.5 秒</td>
+</tr>
+</tbody>
+</table>
+
+<p>镜头 ≤5.5 秒直接成段；超过阈值进入 LLM 语义切分，切点取动作完成瞬间、转身前、视线转移时，或对话句号 / 省略号后、情绪转折处。多段时长分配为“建立 30% → 发展 40% → 收束 30%”，并要求台词结束点与片段结束点对齐。规则切分按 <code>num_segments = min(3, int(时长 / 2.5) + 1)</code> 均分，零 Token、确定性输出。</p>
+
+<p><code>continuity_notes</code> 由分段节点写入：规则路径含 <code>main_character</code>、<code>location</code>（固定为 <code>场景{scene_id}</code>）、<code>main_action</code>、<code>split_type</code>；LLM 路径另含 <code>continuity_id</code>、<code>prev_fragment</code>、<code>split_reason</code>、<code>segment_part</code>、<code>continuity_hints</code> 等字段。</p>
+
+<p>分段完成后会做疑似重复合并与超长重切，结果写入 <code>metadata</code>：<code>dedupe_report.summary</code> 统计候选数、合并数、重切数与截断数，<code>manual_review_required</code> 标记是否有人工复核项；<code>fragment_id_map</code> 记录重编号前后的片段 ID。合并后仍超上限时回退为截断单片段，并把丢弃的尾部画面写入 <code>truncation_report</code>（含 <code>dropped_duration_total</code> 与逐片段的 <code>fragment_id</code>、<code>dropped_duration</code>、<code>truncate_reason</code>），便于下游与人工按片段核对。</p>
+
+<p>失败与降级：LLM 切分抛异常时记录日志并自动降级为规则均分。LLM 模式下 <code>_should_use_llm_split</code> 末尾为无条件 <code>return True</code>，复杂镜头与对话关键词分支实际是死代码；规则均分最多 3 段，超长镜头仍可能超过 5.5 秒；去重合并不可行时会截断尾部画面，需结合 <code>truncation_report</code> 复核。</p>
+
+<h2>提示词转换 CONVERT_PROMPT</h2>
+<p>把片段序列转换为面向视频模型与音频模型的提示词包，并召回可复用的模板；模型适配与路由交给下一节点，转换阶段不改写目标模型。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[片段序列]
+    end
+    subgraph Process[转换流程]
+        B[组装上下文&lt;br/&gt;全局元数据/场景/角色JSON/音频语境] --&gt; C[模板召回&lt;br/&gt;RAG 相似度过滤]
+        C --&gt; D[注入修复与历史提示&lt;br/&gt;repair_hint / history_hint]
+        D --&gt; E[LLM 单次调用&lt;br/&gt;视频 + 音频同批生成]
+        E --&gt; F[双语拼装&lt;br/&gt;英文提示词 + 原语言提示词]
+        F --&gt; G[构造 AIVideoPrompt&lt;br/&gt;挂载关联音频对象]
+    end
+    subgraph Output
+        H[AI视频指令 JSON]
+    end
+    A --&gt; B --&gt; H</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>FragmentSequence</code>、<code>global_metadata</code>、场景与角色信息、修复参数</td>
+<td style="text-align:left"><code>AIVideoInstructions</code>：<code>fragments[]</code>（<code>prompt</code>、<code>negative_prompt</code>、<code>audio</code>、<code>duration</code>、<code>model</code>、<code>style</code>）、<code>global_settings</code>、<code>execution_suggestions</code></td>
+</tr>
+</tbody>
+</table>
+
+<ul class="lvl-0">
+<li class="lvl-2"><p>双语提示词拼为单字段：<code>combined_prompt = f"{english_prompt}\n\n{original_prompt}"</code>，英文在前、原语言在后。</p></li>
+<li class="lvl-2"><p>负面提示词取 LLM 返回的 <code>negative_prompt</code>，缺失时用默认值 <code>blurry, distorted, low quality, cartoonish, bad anatomy</code>。</p></li>
+<li class="lvl-2"><p>音频与视频同批生成：台词 / 旁白默认 <code>XTTSv2</code>，背景声可用 <code>AudioLDM_3</code>，并以 <code>previous_audio_id</code> 串联音色。</p></li>
+<li class="lvl-2"><p>模板召回按相似度阈值、Top-K 与最多注入条数过滤，跨剧本模板只读复用；命中模板作为参考，不直接复制。</p></li>
+<li class="lvl-2"><p>片段时长沿用分段结果，转换阶段不重新估算，也不改变片段数量。</p></li>
+<li class="lvl-2"><p>视频片段补齐固定 seed：显式 <code>ShotConfig.video_seed</code> 优先，未配置时对剔除 <code>metadata</code> / <code>stats</code> 的解析剧本做 SHA-256 派生，保证同一剧本重复运行得到同一值，并随 <code>AIVideoPrompt.seed</code> 透传到模型适配参数。</p></li>
+</ul>
+
+<p>失败与降级：转换阶段不做格式强校验，合规性交给下游审计；模板召回失败时退化为无模板生成，不阻断任务。<code>AIAudioPrompt</code> 字段名为 <code>voice_character</code>，但 <code>get_model_specific_config()</code> 引用了不存在的 <code>voice_id</code>，调用该方法会抛 <code>AttributeError</code>。</p>
+
+<h2>模型路由 ROUTE_MODEL</h2>
+<p>在提示词生成之后独立执行“目标模型适配 → 规则路由 → 路由计划落盘”，使提示词重建与路由决策解耦。路由失败不阻断主流程，只记录告警。能力表、特征抽取与兜底策略见<a href="/docs/advanced/model-routing">模型路由</a>；首帧构建与场景阻断见<a href="/docs/advanced/first-frame">首帧与图生视频</a>。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[AI视频指令]
+        B[一致性契约 + 资产计划/清单]
+    end
+    subgraph Process[路由流程]
+        C[能力适配&lt;br/&gt;时长/镜头/模式] --&gt; D[图生视频优先&lt;br/&gt;挂载资产引用与首帧指令]
+        D --&gt; E[规则匹配&lt;br/&gt;priority 从高到低]
+        E --&gt; F[回填资产 usage&lt;br/&gt;重写 asset_plan.json]
+        F --&gt; G[Gate 1 检查&lt;br/&gt;阻断不可用片段]
+    end
+    subgraph Output
+        H[RoutePlan + AdaptedPromptPackage]
+    end
+    A --&gt; C
+    B --&gt; D
+    G --&gt; H</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">优先级</th>
+<th style="text-align:left">规则</th>
+<th style="text-align:left">条件</th>
+<th style="text-align:left">目标模型</th>
+<th style="text-align:left">模式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">100</td>
+<td style="text-align:left"><code>critical_text</code></td>
+<td style="text-align:left"><code>has_critical_text</code></td>
+<td style="text-align:left"><code>kling_3</code></td>
+<td style="text-align:left"><code>image_to_video</code></td>
+</tr>
+<tr>
+<td style="text-align:left">90</td>
+<td style="text-align:left"><code>high_consistency</code></td>
+<td style="text-align:left"><code>character_consistency_need=high</code></td>
+<td style="text-align:left"><code>kling_3</code></td>
+<td style="text-align:left"><code>image_to_video</code></td>
+</tr>
+<tr>
+<td style="text-align:left">80</td>
+<td style="text-align:left"><code>complex_motion</code></td>
+<td style="text-align:left"><code>motion_complexity=high</code></td>
+<td style="text-align:left"><code>sora_2</code></td>
+<td style="text-align:left"><code>text_to_video</code></td>
+</tr>
+<tr>
+<td style="text-align:left">70</td>
+<td style="text-align:left"><code>anime_style</code></td>
+<td style="text-align:left"><code>style_bias=anime</code></td>
+<td style="text-align:left"><code>kling_3</code></td>
+<td style="text-align:left"><code>text_to_video</code></td>
+</tr>
+<tr>
+<td style="text-align:left">60</td>
+<td style="text-align:left"><code>cinematic_long_take</code></td>
+<td style="text-align:left"><code>style_bias=cinematic</code> 且 <code>min_duration=8.0</code></td>
+<td style="text-align:left"><code>runway_gen4</code></td>
+<td style="text-align:left"><code>text_to_video</code></td>
+</tr>
+</tbody>
+</table>
+
+<p>所有规则都不命中时使用 <code>routing.default_model</code>（默认 <code>kling_3</code>）；未注册的模型会被跳过。目标模型超出片段时长时，按“时长上限 ≥ 片段时长且一致性最高”回退。能力注册表当前收录 <code>runway_gen4</code>、<code>kling_3</code>、<code>luma_dream</code>、<code>sora_2</code>、<code>pika_2</code>，记录最大时长、是否支持图生视频、镜头控制、一致性与风格倾向。</p>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>AIVideoInstructions</code>、<code>GlobalConsistencyContract</code>、<code>asset_plan</code>、<code>asset_manifest</code></td>
+<td style="text-align:left"><code>RoutePlan</code>：<code>source_model</code>、<code>decisions[]</code>、<code>adapted_packages[]</code>、<code>warnings</code>、<code>blocked_fragments</code></td>
+</tr>
+</tbody>
+</table>
+
+<ul class="lvl-0">
+<li class="lvl-2"><p>图生视频优先：能从资产清单解析到首帧引用的片段，先挂载 <code>asset_ref</code>、<code>image_prompt</code> 与首帧指令，再由规则覆盖目标模型与模式。</p></li>
+<li class="lvl-2"><p>适配包保留原提示词、负向词、时长、风格与镜头控制，并追加目标模型参数；<code>OVERRIDABLE_FIELDS</code> 允许覆盖提示词与参数，但资产身份字段不可覆盖。</p></li>
+<li class="lvl-2"><p>路由后回填资产 <code>usage</code>，重写 <code>asset_plan.json</code> 与 <code>prompt_converter_result.json</code>，保证两份计划的使用范围一致。</p></li>
+<li class="lvl-2"><p>Gate 1 检查把结构/逻辑问题写入 <code>plan.warnings</code>；场景锚定无法唯一匹配、状态为 <code>needs_manual_fix</code> 的片段进入 <code>blocked_fragments</code>，不进入下游渲染队列。</p></li>
+<li class="lvl-2"><p>服装关键信息不足的角色资产，引用片段自动追加剪影/背影降级约束，并记录 <code>degraded_assets</code>。</p></li>
+</ul>
+
+<p>失败与降级：路由异常时 <code>route_plan</code> 置空，决策层记录告警并继续审计；能力注册表为静态数据，新模型需要扩展注册表后重新部署。</p>
+
+<h2>质量审计 AUDIT_QUALITY</h2>
+<p>对提示词包做最后一道程序化检查：11 项硬规则、按严重度判定状态并按检查通过率评分，再合并 LLM 深度审查，输出放行、修复或人工三种走向。规则版实现为 <code>RuleQualityAuditor</code>。</p>
+
+
+<div class="mermaid">flowchart TD
+    A[AI指令序列 + 路由结果] --&gt; B[逐项执行 11 项检查]
+    B --&gt; C[违规项记入 violations&lt;br/&gt;按严重度判定状态]
+    C --&gt; D[合并 LLM 审查报告]
+    D --&gt; E{严重度规则}
+    E --&gt;|有 ERROR| F[FAILED]
+    E --&gt;|有 CRITICAL| G[CRITICAL_ISSUES 重试/人工]
+    E --&gt;|≥2 MAJOR 或 MAJOR+2 MODERATE| H[MAJOR_ISSUES 修复]
+    E --&gt;|有 MODERATE| I[MODERATE_ISSUES 修复]
+    E --&gt;|有 WARNING 或通过率&lt;90%| J[MINOR_ISSUES]
+    E --&gt;|全清| K[PASSED 放行]</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>AIVideoInstructions</code>、<code>route_plan</code>、资产计划</td>
+<td style="text-align:left"><code>QualityAuditReport</code>：<code>status</code>、<code>checks[]</code>、<code>violations[]</code>、<code>stats</code>（<code>pass_rate</code>、<code>failed_check_names</code>）、<code>score</code> / <code>detection_score</code>、<code>post_repair_score</code>、<code>conclusion</code>、<code>suggestions</code></td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">检查项</th>
+<th style="text-align:left">判定条件</th>
+<th style="text-align:left">严重度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">片段时长（上限）</td>
+<td style="text-align:left">时长 &gt; 5.5 秒</td>
+<td style="text-align:left">ERROR</td>
+</tr>
+<tr>
+<td style="text-align:left">片段时长（下限）</td>
+<td style="text-align:left">时长 &lt; 1.0 秒</td>
+<td style="text-align:left">WARNING</td>
+</tr>
+<tr>
+<td style="text-align:left">提示词内容</td>
+<td style="text-align:left">提示词为空</td>
+<td style="text-align:left">ERROR（<code>PROMPT_EMPTY</code>）</td>
+</tr>
+<tr>
+<td style="text-align:left">提示词长度</td>
+<td style="text-align:left">超出 <code>max_prompt_length</code> 或低于 <code>min_prompt_length</code></td>
+<td style="text-align:left">WARNING</td>
+</tr>
+<tr>
+<td style="text-align:left">片段数量</td>
+<td style="text-align:left">无任何片段</td>
+<td style="text-align:left">ERROR（<code>FRAGMENT_MISSING</code>）</td>
+</tr>
+<tr>
+<td style="text-align:left">模型支持</td>
+<td style="text-align:left">模型名经能力注册表 <code>parse_model_name</code> / <code>get_capability</code> 无法识别</td>
+<td style="text-align:left">WARNING（<code>kling_3</code>、<code>runway_gen4</code> 等已注册模型不再误判）</td>
+</tr>
+<tr>
+<td style="text-align:left">外观锚点污染</td>
+<td style="text-align:left">提示词写入资产锚点外的外观描述，或锚点缺失</td>
+<td style="text-align:left">MAJOR（带 <code>asset_id</code>）</td>
+</tr>
+<tr>
+<td style="text-align:left">契约违规</td>
+<td style="text-align:left">角色、场景或道具违反一致性契约</td>
+<td style="text-align:left">MAJOR</td>
+</tr>
+<tr>
+<td style="text-align:left">景别一致性</td>
+<td style="text-align:left">提示词景别与镜头 <code>shot_type</code> 不符</td>
+<td style="text-align:left">WARNING</td>
+</tr>
+<tr>
+<td style="text-align:left">镜头运动一致性</td>
+<td style="text-align:left">提示词镜头运动与控制字段不符</td>
+<td style="text-align:left">WARNING</td>
+</tr>
+<tr>
+<td style="text-align:left">风格光照冲突</td>
+<td style="text-align:left">风格与光照描述互相冲突</td>
+<td style="text-align:left">WARNING</td>
+</tr>
+<tr>
+<td style="text-align:left">资产使用</td>
+<td style="text-align:left">片段使用了计划外资产，或必需资产缺失</td>
+<td style="text-align:left">MAJOR（带 <code>fragment_id</code> / <code>asset_id</code>）</td>
+</tr>
+</tbody>
+</table>
+
+<p>状态由严重度规则判定，优先级从上到下：有 ERROR → <code>FAILED</code>；有 CRITICAL → <code>CRITICAL_ISSUES</code>；≥2 个 MAJOR 或 MAJOR+2 个 MODERATE → <code>MAJOR_ISSUES</code>；有 MODERATE → <code>MODERATE_ISSUES</code>；有 WARNING 或检查通过率 &lt;90% → <code>MINOR_ISSUES</code>；全清 → <code>PASSED</code>。</p>
+
+<p>评分为“检查通过率减去违规扣分”：以 <code>passed_checks / total_checks</code> 为基础分（0–1），按 INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100% 逐项扣减并按数量封顶（INFO/WARNING 最多 5 条，其他最多 3 条），下限 0；乘 100 后写入 <code>score</code> 与 <code>detection_score</code>。结论文本会同时列出警告数与未通过检查名（<code>failed_check_names</code>），避免出现“0 个警告问题”却未通过的矛盾描述。</p>
+
+<p>决策映射：<code>PASSED</code> → SUCCESS；<code>MINOR_ISSUES</code> 违规 ≤3 个 → VALID，超过则修复；<code>MODERATE_ISSUES</code> / <code>MAJOR_ISSUES</code> → 回 CONVERT_PROMPT；<code>CRITICAL_ISSUES</code> 重试或转人工；<code>FAILED</code> 但分数 ≥80 仍按 VALID 放行，≥60 且可重试则重试。若中度问题全部落在 <code>requires_manual_fix</code>（无自动策略），记录告警并继续执行，不再反复修复直至循环超限。</p>
+
+<p>报告中的违规项按 <code>PipelineNode</code> 转成修复参数，写入 <code>state.domain.repair_params</code>；下一轮 CONVERT_PROMPT 只读取属于自己的键，应用成功后可调用 <code>clear_repair_params()</code> 清理。修复后 <code>repair_issue_count</code> 与 <code>repair_action_count</code> 分列，<code>repair_status</code> 取 <code>repaired</code> / <code>partial</code> / <code>manual_required</code> / <code>no_action_taken</code>；只有真正执行的修复动作才通过规则复检更新 <code>post_repair_score</code>，否则保持等于 <code>detection_score</code>。LLM 深度审查失败时不阻断规则审查结论。</p>
+
+<p>失败与降级：5.5 秒同时作为分段触发阈值与审查红线，分段漏切会在此处直接报 ERROR；规则检查只覆盖可程序化判定的是非问题，合规但平庸的提示词仍可通过。模型支持检查走能力注册表，<code>kling_3</code>、<code>runway_gen4</code> 等已注册模型不再被误判。规则版审查不调用模型，LLM 不可用时仍能给出时长、空值与结构结论。</p>
+
+<h2>连续性守护 CONTINUITY_CHECK</h2>
+<p>跨阶段检查角色、场景、动作、风格、时间、道具六类问题，并在其上叠加契约级检查。基础实现为关键词与数值规则（<code>ContinuityGuardianChecker</code>），主链入口 <code>check_with_contract</code> 再追加结构化锚点、长剧本跨块校验与风格漂移检测，不是 LLM 语义审查；检查结果会驱动上游修复。</p>
+
+
+<div class="mermaid">flowchart LR
+    subgraph Input
+        A[解析/拆分/分段/指令&lt;br/&gt;各阶段产物 + 契约]
+    end
+    subgraph Process[六项基础检查]
+        B[角色连续性&lt;br/&gt;出现对照+外观/配色] --&gt; C[场景连续性&lt;br/&gt;跳转占比]
+        C --&gt; D[动作连续性&lt;br/&gt;相邻同角色动作]
+        D --&gt; E[风格连续性&lt;br/&gt;风格种类数]
+        E --&gt; F[时间连续性&lt;br/&gt;起止时间差]
+        F --&gt; G[道具连续性&lt;br/&gt;持有/释放]
+    end
+    subgraph Contract[契约级叠加]
+        K[角色缺席 / 场景角色] --&gt; L[结构化锚点]
+        L --&gt; M[跨块校验]
+        M --&gt; N[风格漂移检测]
+    end
+    subgraph Dedup[后处理]
+        H[签名去重] --&gt; I[描述截断 500 字符]
+    end
+    subgraph Output
+        J[问题列表&lt;br/&gt;含严重度+来源阶段+可修复标记]
+        O[状态快照&lt;br/&gt;snapshot_id / fragment_count]
+    end
+    A --&gt; B --&gt; K
+    N --&gt; H --&gt; J
+    A --&gt; O</div>
+
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">输入</th>
+<th style="text-align:left">输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>parsed_script</code>、<code>shot_sequence</code>、<code>fragment_sequence</code>、<code>instructions</code>（有则查，无则跳过）</td>
+<td style="text-align:left"><code>ContinuityCheckResult</code>：问题类型、严重度、<code>fragment_id</code>、<code>source_stage</code>、<code>auto_fixable</code>、<code>suggestion</code></td>
+</tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr>
+<th style="text-align:left">检查</th>
+<th style="text-align:left">判定方式</th>
+<th style="text-align:left">触发与严重度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">角色</td>
+<td style="text-align:left">角色出现在场对照（含画外音/仅声音角色按台词元素归属）；服装词与配色变化</td>
+<td style="text-align:left">有对话无镜头→<code>CHARACTER_MISSING</code>（MAJOR）；外观/配色变化→<code>CHARACTER_APPEARANCE_CHANGE</code> / <code>COLOR_INCONSISTENT</code>（WARNING）</td>
+</tr>
+<tr>
+<td style="text-align:left">场景</td>
+<td style="text-align:left">相邻镜头 <code>scene_id</code> 变化，统计跳变占比；过渡镜头、同景别切点与已尝试修复的固有切换不重复上报</td>
+<td style="text-align:left">单次跳变→<code>SCENE_JUMP</code>（WARNING）；占比 &gt;30%→<code>SCENE_TOO_FREQUENT</code>（MODERATE）</td>
+</tr>
+<tr>
+<td style="text-align:left">动作</td>
+<td style="text-align:left">动作词表（走/跑/跳/转身/坐下/站起/拿起/放下）按角色追踪，仅比较相邻且同一主角镜头</td>
+<td style="text-align:left">同角色相邻动作词变化→<code>ACTION_BREAK</code>（MODERATE，无自动修复）</td>
+</tr>
+<tr>
+<td style="text-align:left">风格</td>
+<td style="text-align:left"><code>AIVideoPrompt.style</code> 去重种类数</td>
+<td style="text-align:left">种类数 &gt;2→<code>STYLE_INCONSISTENT</code>（MODERATE）</td>
+</tr>
+<tr>
+<td style="text-align:left">时间</td>
+<td style="text-align:left">片段 <code>start_time</code> 与前段“起始 + 时长”的差值</td>
+<td style="text-align:left">正差 &gt;0.1 秒→<code>TIME_GAP</code>（MAJOR）；负差→<code>TIME_OVERLAP</code>（ERROR）</td>
+</tr>
+<tr>
+<td style="text-align:left">道具</td>
+<td style="text-align:left">按元素追踪持有状态；放下/交给/撞倒/脱下后清空；台词提到的道具视为话题不计持有</td>
+<td style="text-align:left">持有道具变化→<code>PROP_CHANGE</code>（WARNING，无自动修复）</td>
+</tr>
+</tbody>
+</table>
+
+<p>六项基础检查之上，<code>check_with_contract</code> 叠加契约级校验：角色长期缺席（结构性，不可自动修复）、场景角色一致性（契约 <code>characters_in_scene</code> 对比镜头实际角色）、<code>build_anchors_from_contract</code> 生成的角色外观 / 场景 / 风格 <code>ContinuityAnchor</code> 比对，以及 <code>CrossChunkValidator</code> 的长剧本块间过渡检查。工作流随后调用 <code>PromptStyleGuardian.detect_style_drift</code>：关键词重叠度 &lt;0.3 判风格漂移（MODERATE）、&lt;0.6 告警（WARNING）。</p>
+
+<p>每轮检查前执行 <code>take_snapshot</code>，快照记录角色外观与当前片段进度，并通过 <code>check_result.metadata.snapshot</code> 回写 <code>snapshot_id</code>、时间戳与累计快照数；<code>StateTimeline.get_snapshot_at_time</code> 返回时间最近的快照，<code>get_latest_snapshot</code> 取最新。快照用于观测与回溯，不驱动状态回滚。</p>
+
+<p>通过判定：任一 CRITICAL，或 MAJOR 超过 3 个，即 <code>passed=False</code>；其余级别不改变结论。问题签名由“类型 + 片段 + 场景 + 严重度 + 位置 + 描述前 100 字”组成，同一位置同类问题只报一次；描述超过 500 字符截断。</p>
+
+<p>修复回流：节点把可修复问题写入 <code>domain.repair_params</code>，并设置 <code>needs_continuity_repair</code> 与来源阶段；决策函数据此返回阶段节点名，路由回解析、拆分、切割或转换。修复最多 3 轮（<code>max_continuity_retries</code>），轮次耗尽或存在未定位来源的问题时转人工。</p>
+
+<p>失败与降级：词表法会把“拿手机→握手机”判为道具变化，“转头”不在动作词表；上下文缺失时对应检查直接跳过。检查只做词表与数值判断，不理解语义，因此适合发现显性漂移，无法判断隐喻或叙事层面的连贯性。</p>
+
+<p>限制按节点归集，跨节点的路由与计数问题见<a href="/docs/core-design/architecture">技术架构</a>的“当前限制”。</p>
+
+<h2>节点级限制</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">节点</th>
+<th style="text-align:left">限制</th>
+<th style="text-align:left">影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">PARSE_SCRIPT</td>
+<td style="text-align:left">只校验 <code>sequence</code> 连续性，无原文偏移回溯</td>
+<td style="text-align:left">顺序正确性依赖 LLM</td>
+</tr>
+<tr>
+<td style="text-align:left">GENERATE_ASSETS</td>
+<td style="text-align:left">默认只声明计划，真实出图默认关闭</td>
+<td style="text-align:left">资产 <code>asset_ref</code> 需下游回填</td>
+</tr>
+<tr>
+<td style="text-align:left">SEGMENT_SHOT</td>
+<td style="text-align:left">时长估算基于关键词与固定系数</td>
+<td style="text-align:left">语义微妙的描述误差较大</td>
+</tr>
+<tr>
+<td style="text-align:left">SPLIT_VIDEO</td>
+<td style="text-align:left">规则均分最多 3 段；LLM 失败即降级</td>
+<td style="text-align:left">超长镜头可能仍超 5.5 秒</td>
+</tr>
+<tr>
+<td style="text-align:left">CONVERT_PROMPT</td>
+<td style="text-align:left">音频模型的 <code>voice_id</code> 字段引用不存在</td>
+<td style="text-align:left">调用音频模型配置方法会抛异常</td>
+</tr>
+<tr>
+<td style="text-align:left">ROUTE_MODEL</td>
+<td style="text-align:left">能力注册表为静态数据；路由失败不阻断</td>
+<td style="text-align:left">新模型需改代码；失败时无路由结果</td>
+</tr>
+<tr>
+<td style="text-align:left">CONTINUITY_CHECK</td>
+<td style="text-align:left">词表与数值规则，语义判断有限</td>
+<td style="text-align:left">隐性漂移可能漏检</td>
+</tr>
+</tbody>
+</table>
+
+<p>跨片段一致性机制见<a href="/docs/core-design/consistency">一致性策略</a>；各节点的实现入口与测试用例见 <a href="https://github.com/neopen/story-shot-agent">GitHub 仓库</a>。</p>

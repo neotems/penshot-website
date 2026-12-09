@@ -401,7 +401,7 @@ function decorateNode(node) {
   }
 }
 
-async function renderMermaid({force = false} = {}) {
+async function doRender({force = false} = {}) {
   const nodes = Array.from(document.querySelectorAll('.mermaid'));
   if (nodes.length === 0) return;
 
@@ -427,12 +427,23 @@ async function renderMermaid({force = false} = {}) {
     try {
       await mermaid.run({nodes: pending});
     } catch (error) {
-      // Leave the raw source visible if a diagram fails to parse.
-      console.warn('[mermaid] render failed', error);
+      console.warn('[mermaid] render failed', error?.message || error);
     }
   }
 
   nodes.forEach(decorateNode);
+}
+
+// Renders are serialized: overlapping runs (route change + theme switch) would
+// otherwise feed already-rendered SVG back into mermaid as source and turn
+// diagrams into "syntax error" boxes.
+let renderChain = Promise.resolve();
+
+function renderMermaid(options = {}) {
+  renderChain = renderChain
+    .then(() => doRender(options))
+    .catch((error) => console.warn('[mermaid] render failed', error?.message || error));
+  return renderChain;
 }
 
 export function onRouteDidUpdate() {
@@ -446,7 +457,12 @@ if (typeof window !== 'undefined') {
   } else {
     window.addEventListener('load', start, {once: true});
   }
-  const observer = new MutationObserver(() => renderMermaid({force: true}));
+
+  let themeTimer = null;
+  const observer = new MutationObserver(() => {
+    if (themeTimer) clearTimeout(themeTimer);
+    themeTimer = setTimeout(() => renderMermaid({force: true}), 120);
+  });
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],

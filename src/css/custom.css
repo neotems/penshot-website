@@ -166,18 +166,40 @@ html[data-theme='dark'] .navbar {
 
 .navbar__link {
   font-size: 13.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--muted);
-  padding: 8px 10px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
 }
 
-.navbar__link:hover,
+.navbar__link:hover {
+  color: var(--ink);
+  background: var(--paper-3);
+}
+
 .navbar__link--active {
   color: var(--ink);
+  background: var(--paper-3);
+}
+
+.navbar__link.navbar-cta {
+  margin-left: 10px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  transition: background-color 0.15s var(--ease);
+}
+
+.navbar__link.navbar-cta:hover {
+  background: var(--ink-3);
+  color: var(--paper);
 }
 
 .navbar__items {
-  gap: 2px;
+  gap: 4px;
 }
 
 .navbar__items--right {

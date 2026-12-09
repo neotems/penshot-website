@@ -1,15 +1,15 @@
 {
   "mainSidebar": [
-    "overview",
     {
       "type": "category",
       "label": "开始使用",
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "quick-start",
-        "docker",
-        "changelog"
+        "getting-started/overview",
+        "getting-started/quick-start",
+        "getting-started/docker",
+        "getting-started/changelog"
       ]
     },
     {
@@ -18,12 +18,12 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "architecture",
-        "nodes",
-        "consistency",
-        "checkpoint",
-        "core-implementation",
-        "dev-guide"
+        "core-design/architecture",
+        "core-design/nodes",
+        "core-design/consistency",
+        "core-design/checkpoint",
+        "core-design/core-implementation",
+        "core-design/dev-guide"
       ]
     },
     {
@@ -32,9 +32,9 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "asset-handoff",
-        "model-routing",
-        "first-frame"
+        "advanced/asset-handoff",
+        "advanced/model-routing",
+        "advanced/first-frame"
       ]
     },
     {
@@ -43,8 +43,8 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "integration",
-        "mcp"
+        "integrations/integration",
+        "integrations/mcp"
       ]
     },
     {
@@ -53,8 +53,8 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "memory",
-        "rag-knowledge-base"
+        "knowledge/memory",
+        "knowledge/rag-knowledge-base"
       ]
     }
   ]

@@ -23,6 +23,10 @@
     "message": "Integrations",
     "description": "Navbar item with label 集成"
   },
+  "item.label.快速开始": {
+    "message": "Quick start",
+    "description": "Navbar item with label 快速开始"
+  },
   "item.label.文档": {
     "message": "Docs",
     "description": "Navbar item with label 文档"
@@ -30,6 +34,14 @@
   "item.label.生态": {
     "message": "Ecosystem",
     "description": "Navbar item with label 生态"
+  },
+  "item.label.社区": {
+    "message": "Community",
+    "description": "Navbar item with label 社区"
+  },
+  "item.label.更新日志": {
+    "message": "Changelog",
+    "description": "Navbar item with label 更新日志"
   },
   "item.label.HelpEnx Hub（星阵万象）": {
     "message": "HelpEnx Hub",

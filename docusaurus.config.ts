@@ -91,14 +91,30 @@ const config: Config = {
         {to: '/#features', label: '功能', position: 'left'},
         {to: '/#workflow', label: '工作流程', position: 'left'},
         {to: '/#integrations', label: '集成', position: 'left'},
-        {to: '/docs/overview', label: '文档', position: 'left'},
+        {
+          to: '/docs/getting-started/quick-start',
+          label: '快速开始',
+          position: 'left',
+          className: 'navbar-cta',
+        },
+        {to: '/docs/getting-started/overview', label: '文档', position: 'left'},
         {
           type: 'dropdown',
           label: '生态',
           position: 'left',
           items: [
-            {label: 'HelpEnx Hub（星阵万象）', href: 'https://helpenx.com/'},
+			{label: 'HelpenX Hub', href: 'https://helpenx.com/'},
             {label: '技术博客', href: 'https://pengline.cn'},
+			{label: 'NeoTask', href: 'https://task.helpenx.com/'},
+            {
+              label: '社区',
+              href: 'https://github.com/neopen/story-shot-agent/discussions',
+            },
+            {
+              label: '更新日志',
+              href: 'https://github.com/neopen/story-shot-agent/releases',
+            },
+            
             {label: 'PyPI', href: 'https://pypi.org/project/penshot/'},
             {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
           ],

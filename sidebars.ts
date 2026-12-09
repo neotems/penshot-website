@@ -2,13 +2,17 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 const sidebars: SidebarsConfig = {
   mainSidebar: [
-    'overview',
     {
       type: 'category',
       label: '开始使用',
       collapsible: true,
       collapsed: false,
-      items: ['quick-start', 'docker', 'changelog'],
+      items: [
+        'getting-started/overview',
+        'getting-started/quick-start',
+        'getting-started/docker',
+        'getting-started/changelog',
+      ],
     },
     {
       type: 'category',
@@ -16,12 +20,12 @@ const sidebars: SidebarsConfig = {
       collapsible: true,
       collapsed: false,
       items: [
-        'architecture',
-        'nodes',
-        'consistency',
-        'checkpoint',
-        'core-implementation',
-        'dev-guide',
+        'core-design/architecture',
+        'core-design/nodes',
+        'core-design/consistency',
+        'core-design/checkpoint',
+        'core-design/core-implementation',
+        'core-design/dev-guide',
       ],
     },
     {
@@ -29,21 +33,21 @@ const sidebars: SidebarsConfig = {
       label: '进阶能力',
       collapsible: true,
       collapsed: false,
-      items: ['asset-handoff', 'model-routing', 'first-frame'],
+      items: ['advanced/asset-handoff', 'advanced/model-routing', 'advanced/first-frame'],
     },
     {
       type: 'category',
       label: '集成与接口',
       collapsible: true,
       collapsed: false,
-      items: ['integration', 'mcp'],
+      items: ['integrations/integration', 'integrations/mcp'],
     },
     {
       type: 'category',
       label: '检索与记忆',
       collapsible: true,
       collapsed: false,
-      items: ['memory', 'rag-knowledge-base'],
+      items: ['knowledge/memory', 'knowledge/rag-knowledge-base'],
     },
   ],
 };
