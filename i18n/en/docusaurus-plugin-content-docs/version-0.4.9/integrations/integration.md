@@ -7,7 +7,8 @@ keywords: ["PenShot integration","Python SDK","REST API","MCP","A2A","LangGraph"
 
 <p>PenShot offers three official integration paths: the Python SDK, the REST API and the MCP Server; the repository's <code>examples</code> directory also contains LangGraph and A2A wrapper examples. For environment setup and your first task, see <a href="/docs/getting-started/quick-start">Quick Start</a>.</p>
 
-<h2>Integration paths</h2>
+## Integration paths
+
 <table>
 <thead>
 <tr><th>Path</th><th>Use case</th><th>Entry point</th></tr>
@@ -34,7 +35,7 @@ keywords: ["PenShot integration","Python SDK","REST API","MCP","A2A","LangGraph"
 <p>The SDK, REST and MCP all end up in the same task model; the difference is the protocol adaptation layer. Docker runs the same REST application, it only packages the process and its dependencies into a container. REST and MCP require no extra business logic; when you need custom authentication, billing or routing, embed the SDK in your own service. For container startup, Redis and persistence configuration, see <a href="/docs/getting-started/docker">Docker Deployment</a>.</p>
 <p>The built-in REST middleware only covers CORS, request context and the processing-time response header (<code>X-Process-Time</code>); it does not provide authentication, rate limiting or TLS. For public deployments these should be added at the gateway or reverse proxy layer; the permission boundary of the SDK and MCP is determined by the host process.</p>
 
-<h2>Installation and configuration</h2>
+## Installation and configuration
 
 ```bash
 pip install penshot
@@ -60,8 +61,10 @@ pip install "penshot[docker]"
 </table>
 <p>Levels in variable names are separated by double underscores, and <code>DEFAULT</code> and <code>FALLBACK</code> are two model profiles. For the full set of keys, vendor examples and <code>${ENV_VAR}</code> references, see the configuration section of Quick Start.</p>
 
-<h2>Python SDK</h2>
-<h3>Construction and instances</h3>
+## Python SDK
+
+### Construction and instances
+
 <table>
 <thead>
 <tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>
@@ -75,7 +78,8 @@ pip install "penshot[docker]"
 </table>
 <p><code>create_penshot_agent(config=None, language=ZH, max_concurrent=10, queue_size=1000)</code> is an equivalent convenience function. Creating an instance starts a background event loop thread, so <code>shutdown()</code> should be called before the process exits.</p>
 
-<h3>The 13 public methods</h3>
+### The 13 public methods
+
 <table>
 <thead>
 <tr><th>Method</th><th>Key parameters and defaults</th><th>Returns</th></tr>
@@ -98,7 +102,7 @@ pip install "penshot[docker]"
 </table>
 <p><code>script_id</code> is a correlation ID defined by the caller; multiple requests belonging to the same script can pass the same value. The real <code>task_id</code> is returned by the submit method. Priorities come from <code>TaskPriority</code>: <code>LOW=1</code>, <code>NORMAL=2</code>, <code>HIGH=3</code>, <code>CRITICAL=4</code>.</p>
 
-<h3>Sync and async</h3>
+### Sync and async
 
 ```python
 from penshot import ShotLanguage
@@ -125,7 +129,8 @@ finally:
 </tbody>
 </table>
 
-<h3>Result object</h3>
+### Result object
+
 <table>
 <thead>
 <tr><th>Field</th><th>Type</th><th>Description</th></tr>
@@ -157,7 +162,8 @@ finally:
 </table>
 <p>Each fragment in <code>fragments</code> contains <code>fragment_id</code>, <code>prompt</code>, <code>negative_prompt</code>, <code>duration</code>, <code>model</code>, <code>style</code> and an audio object. <code>route_plan</code> is an object when routing is enabled and may be <code>null</code> on failure or when routing is off; <code>blocked_fragments</code> lists fragments that failed the quality gate and need downstream handling. <code>data</code> only contains business content in successful results, so check <code>success</code> first and guard against null values for <code>instructions</code> and <code>fragments</code>.</p>
 
-<h3>Asset fill-back with asset_manifest</h3>
+### Asset fill-back with asset_manifest
+
 <p>By default the workflow only outputs the declarative <code>asset_plan</code> and does not call any image generation API. After downstream finishes generating character, prop and scene assets, it passes the <code>asset_manifest</code> back, and the workflow replaces placeholders with real asset references and skips duplicate generation.</p>
 <table>
 <thead>
@@ -195,7 +201,8 @@ result = agent.wait_for_result(task_id, timeout=600.0)
 </ul>
 <p>For the full field set, the two modes (direct consumption and fill-back) and failure degradation rules, see <a href="/docs/advanced/asset-handoff">Asset Plan and Handoff</a>; for first-frame references and image-to-video calls, see <a href="/docs/advanced/first-frame">First Frame and Image-to-Video</a>.</p>
 
-<h3>Task status</h3>
+### Task status
+
 <table>
 <thead>
 <tr><th>Status</th><th>Value</th><th>Meaning</th></tr>
@@ -214,7 +221,8 @@ result = agent.wait_for_result(task_id, timeout=600.0)
 <p>The successful terminal state is <code>SUCCESS</code>; <code>COMPLETED</code> does not exist. Polling should end on <code>success</code>, <code>failed</code> or <code>cancelled</code>, and stop retrying on <code>not_found</code>. <code>TaskStatus</code> is a string enum, so <code>TaskStatus.SUCCESS == &quot;success&quot;</code> holds, but for comparisons it is better to take <code>.value</code> consistently or compare directly against enum members.</p>
 <p>The <code>progress</code> returned by <code>get_task_status()</code> accumulates by stage weight: parsing 0–15, breakdown 15–30, segmentation 30–50, conversion 50–70, audit 70–85, continuity 85–95, output 95–100. Asset generation and model routing are not listed as separate task stages; their time is folded into the adjacent stages. <code>stages_progress</code> is keyed by stage name and contains per-stage <code>progress</code> and <code>status</code>; a stage-level <code>completed</code> only means that stage finished and is unrelated to the task status enum.</p>
 
-<h2>REST API</h2>
+## REST API
+
 <p>The built-in REST service is implemented with FastAPI and uses the fixed route prefix <code>/api/v1</code>. Once started you can open <code>/docs</code> for interactive documentation, with no need to write a wrapper layer.</p>
 
 ```bash
@@ -224,7 +232,8 @@ story-shot-agent serve-rest --host 0.0.0.0 --port 8000
 python -m penshot.http_server --port 8000
 ```
 
-<h3>The 17 endpoints</h3>
+### The 17 endpoints
+
 <table>
 <thead>
 <tr><th>Category</th><th>Method</th><th>Path</th><th>Description</th></tr>
@@ -250,7 +259,8 @@ python -m penshot.http_server --port 8000
 </tbody>
 </table>
 
-<h3>Request models</h3>
+### Request models
+
 <table>
 <thead>
 <tr><th>Endpoint</th><th>Fields</th><th>Description</th></tr>
@@ -286,7 +296,8 @@ curl http://localhost:8000/api/v1/result/TSK2026xxxx
 
 <p><code>success=true</code> in the submit response only means the task entered the queue, not that storyboard generation succeeded; the final status is determined by <code>status</code> from the query endpoint. <code>/tasks</code> currently returns only a pagination skeleton, so task details should be obtained through <code>/status/{task_id}</code> or <code>/pending-tasks</code>. <code>/result/{task_id}</code> still returns 200 while the task is unfinished, and <code>message</code> indicates the current status. The <code>data</code> in the result is isomorphic to the SDK's <code>PenshotResult.data</code>.</p>
 
-<h3>Error responses</h3>
+### Error responses
+
 <table>
 <thead>
 <tr><th>HTTP status</th><th>Trigger</th><th>Response highlights</th></tr>
@@ -319,11 +330,13 @@ curl http://localhost:8000/api/v1/result/TSK2026xxxx
 </tbody>
 </table>
 
-<h2>MCP Server</h2>
+## MCP Server
+
 <p>The MCP Server wraps the SDK into 7 tools: submit, query status, get result, cancel, list, queue status and statistics. It supports both stdio and HTTP transports for clients such as Claude Desktop and Cursor. For startup arguments, tool contracts, JSON-RPC interaction and client configuration, see <a href="/docs/integrations/mcp">MCP Server</a>.</p>
 <p>REST and MCP are parallel protocol entry points and do not need to be enabled together. If the service is already exposed over HTTP, MCP only adds tool descriptions for LLM clients and does not change the task execution chain.</p>
 
-<h2>LangGraph and A2A</h2>
+## LangGraph and A2A
+
 <p><code>examples/workflow/01_langgraph_integration.py</code> and <code>examples/integrations/a2a_integration.py</code> are example-layer code, not built-in product capabilities, and carry no compatibility commitment under the SDK contract. For a complete asset fill-back example, see <code>examples/sdk/08_asset_handoff.py</code>.</p>
 <p>The LangGraph example splits the call into a submit node and a wait node: the submit node is a synchronous function that obtains <code>task_id</code> directly, and the wait node uses <code>await wait_for_result_async()</code>. The polling variant sets a cap of 60 iterations to avoid infinite loops when no API key is configured or an upstream hangs.</p>
 
@@ -339,7 +352,8 @@ async def wait_node(state):
 
 <p>The A2A example demonstrates a wrapping approach, not an A2A protocol implementation. It passes the A2A-layer task ID as <code>script_id</code> and stores the backend <code>task_id</code> separately for polling, avoiding a mix-up between the two ID schemes. The example also contains <code>round_robin</code> and <code>least_loaded</code> dispatch strategies that you can adapt as needed.</p>
 
-<h2>ShotConfig configuration</h2>
+## ShotConfig configuration
+
 <p><code>ShotConfig</code> carries workflow parameters, not model connection information. LLM and embedding model URLs, keys and model names are injected through <code>PENSHOT_LLM__*</code> and <code>PENSHOT_EMBED__*</code> into the nested <code>llm</code> and <code>embed</code> objects inherited from <code>AIConfig</code>.</p>
 <table>
 <thead>
@@ -364,7 +378,8 @@ async def wait_node(state):
 <p><code>AIConfig</code> also provides two cinematic knowledge switches, <code>cinematic_knowledge</code> and <code>pacing_principles</code>, both enabled by default, plus <code>enable_llm_cache</code> (cache TTL 300 seconds), which is disabled by default. Construction validates the duration and length ranges, and a <code>max</code> that is not greater than <code>min</code> raises <code>ValueError</code> immediately.</p>
 <p>When deploying, set <code>max_concurrent</code> and <code>queue_size</code> according to the LLM provider's rate limits, and adjust them at runtime with <code>set_max_concurrent()</code>; the synchronous wait value should be smaller than the input <code>timeout</code>. Multiple workers or multiple container replicas must configure Redis, otherwise task records only exist in a single process. Checkpoints are currently write-only traces and do not support resuming from a checkpoint; see <a href="/docs/core-design/checkpoint">Checkpoints and Recovery</a> for details.</p>
 
-<h2>Integration checklist</h2>
+## Integration checklist
+
 <ol>
 <li>Start the service via <code>create_penshot_agent()</code> or REST, and confirm that <code>/api/v1/health</code> returns <code>healthy</code>.</li>
 <li>Use <code>success</code>, <code>failed</code> and <code>cancelled</code> as polling conditions; never write <code>completed</code>.</li>

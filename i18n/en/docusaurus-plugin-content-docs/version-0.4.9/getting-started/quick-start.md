@@ -7,7 +7,8 @@ keywords: ["PenShot install","penshot pip","quick start","LLM configuration","em
 
 <p>The following is the minimal path from installation and configuration to running your first storyboard task; the examples use the Python SDK. For REST and MCP calls see <a href="/docs/integrations/integration">Integration Guide</a>, and for container deployment see <a href="/docs/getting-started/docker">Docker Deployment</a>. Current version <strong>v0.4.9</strong>.</p>
 
-<h2>Prerequisites</h2>
+## Prerequisites
+
 <table>
 <thead>
 <tr>
@@ -46,7 +47,7 @@ keywords: ["PenShot install","penshot pip","quick start","LLM configuration","em
 </table>
 <p>If Redis is not configured or the connection fails, short-term memory automatically degrades to local files (<code>data/memory/{script_id}/</code>) and tasks are not interrupted; single-process SDK scenarios can skip it, and in multi-instance deployments memory is not visible across instances.</p>
 
-<h2>Installation</h2>
+## Installation
 
 ```bash
 pip install penshot
@@ -60,7 +61,8 @@ docker pull neotems/penshot
 
 <p>Core dependencies include <code>langchain-openai</code>, so the OpenAI-compatible endpoints of OpenAI and DeepSeek work out of the box; Ollama and DashScope live in the <code>[full]</code> / <code>[docker]</code> optional groups. <code>[full]</code> also includes the local reranking dependencies. When the matching vendor SDK is missing, the request fails immediately instead of silently switching models. For image startup arguments, Compose and persistence settings see <a href="/docs/getting-started/docker">Docker Deployment</a>.</p>
 
-<h2>Configuration</h2>
+## Configuration
+
 <p>Create a <code>.env</code> in the project root and configure at least the chat model, the embedding model and an optional Redis. The chat side supports four vendor families: OpenAI, Qwen (DashScope), DeepSeek and Ollama; <code>API_KEY</code> accepts a <code>${ENV_VAR}</code> indirection to reference environment variables:</p>
 
 ```text
@@ -106,7 +108,8 @@ PENSHOT_REDIS_URL=redis://:123456@localhost:6379/0
 </table>
 <p><code>.env</code> does not need to be loaded manually: importing <code>penshot.config</code> searches the current directory, the two parent directories, the user config directory, the package install directory and, in development mode, the project root, in that order. To override existing variables call <code>load_dotenv(override=True)</code>. For the full set of keys see <code>.env.example</code> in the repository, which also covers FALLBACK vendor settings, retrievers and Redis connection pool configuration. When the default model is unavailable, point <code>PENSHOT_LLM__FALLBACK__*</code> at a backup vendor; for a local Ollama simply set <code>BASE_URL</code> to <code>http://localhost:11434/v1</code>.</p>
 
-<h2>Minimal Call</h2>
+## Minimal Call
+
 <p>Prepare a short screenplay organized as “scene → character → action → dialogue”:</p>
 
 ```text
@@ -120,7 +123,7 @@ script = """
 
 <p>The format is not enforced, but the more complete the following information is, the better the cross-fragment consistency: state the location, time and weather for a scene; state the character, action and emotion for an action; put each line of dialogue on its own line with the speaker labelled; describe prop colors, materials and current state as concretely as possible. Vague descriptions get amplified into differences between fragments at the prompt stage.</p>
 
-<h3>Synchronous Call</h3>
+### Synchronous Call
 
 ```python
 from penshot.api import create_penshot_agent
@@ -137,7 +140,7 @@ if result and result.success:
 
 <p><code>breakdown_script()</code> wraps “submit task + wait for result”; <code>wait_timeout</code> defaults to 300 seconds and the call returns <code>None</code> on timeout, so the caller must check for null. Short screenplays can be waited on synchronously; longer ones are better handled asynchronously.</p>
 
-<h3>Asynchronous Call</h3>
+### Asynchronous Call
 
 ```python
 import asyncio
@@ -170,7 +173,8 @@ asyncio.run(main())
 <li>You must call <code>shutdown()</code> to release the background event loop and threads, otherwise the process may not exit.</li>
 </ul>
 
-<h3>Asset Manifest Binding</h3>
+### Asset Manifest Binding
+
 <p>If assets have already been generated externally, pass <code>asset_manifest</code> when submitting the task so fragments can reference first-frame assets directly; the batch methods use the corresponding <code>asset_manifests</code> parameter.</p>
 
 ```text
@@ -193,7 +197,8 @@ task_id = agent.breakdown_script_async(script, asset_manifest=manifest)
 
 <p>Assets that are not backfilled or whose backfill fails stay <code>pending</code> and do not block the main flow; the routing node writes fragments that cannot be uniquely matched to a scene anchor into <code>blocked_fragments</code> so downstream can skip rendering them.</p>
 
-<h3>Choosing Between Sync and Async</h3>
+### Choosing Between Sync and Async
+
 <table>
 <thead>
 <tr>
@@ -222,14 +227,15 @@ task_id = agent.breakdown_script_async(script, asset_manifest=manifest)
 </table>
 <p>The 300 seconds of the synchronous wrapper is only the caller's wait limit; the execution timeout of the async task itself comes from <code>InputState.timeout</code>, 600 seconds by default. <code>ShotConfig.workflow_timeout</code> (1800 seconds by default) is only a fallback when no timeout is passed.</p>
 
-<h3>Task Status and Callbacks</h3>
+### Task Status and Callbacks
+
 <ul>
 <li><code>get_task_status(task_id)</code> returns a dict with <code>status</code>, <code>stage</code>, <code>current_stage</code>, <code>progress</code> and other fields, usable for polling progress.</li>
 <li><code>callback</code> fires when the task completes and receives the result object, usable for notifications or writing to disk.</li>
 <li>Once a task reaches a terminal state, call <code>get_task_result(task_id)</code> to fetch the result directly; when the task pool is full new tasks enter the queue, whose limit is <code>queue_size</code>.</li>
 </ul>
 
-<h3>Custom Configuration</h3>
+### Custom Configuration
 
 ```python
 from penshot import ShotConfig
@@ -245,7 +251,8 @@ agent = create_penshot_agent(config=config)
 
 <p>Configuration is injected when the agent is created; <code>breakdown_script()</code> itself does not accept a <code>config</code> argument. LLM sampling parameters live in the nested <code>config.llm</code>, and memory capacity lives in the memory module's <code>MemoryConfig</code>; neither is at the top level of <code>ShotConfig</code>. Asset image generation and model routing are controlled by the <code>image</code> and <code>routing</code> sections of <code>settings.yaml</code>, not by <code>ShotConfig</code>.</p>
 
-<h2>Example Output</h2>
+## Example Output
+
 <p>A successful result is a JSON package; an excerpt of its structure follows (the example task has 13 fragments and a total duration of 48.0 seconds):</p>
 
 ```json
@@ -304,7 +311,7 @@ agent = create_penshot_agent(config=config)
 </ul>
 <p>The sample file on disk names the audio field <code>audio_prompt</code>, while the current <code>AIVideoPrompt</code> model names it <code>audio</code>; follow the model definition when writing parsing code. On failure <code>success</code> is <code>false</code> and the <code>message</code> field gives the reason.</p>
 
-<h2>The Eight Stages</h2>
+## The Eight Stages
 
 <div class="mermaid">flowchart LR
     subgraph Input["Input Layer"]
@@ -392,7 +399,8 @@ agent = create_penshot_agent(config=config)
 <p>The splitting path of <code>split_video</code> depends on shot duration: shots of no more than 5.5 seconds usually become fragments directly without judging semantic boundaries; shots above the threshold with <code>enable_llm=True</code> go to the LLM, which splits at action pauses, sentence ends or emotional turns. With the LLM disabled, above-threshold shots are divided evenly at roughly 2.5 seconds by the rule path; the rule path is deterministic and free of API cost, at the price of cut points possibly landing in the middle of an action.</p>
 <p>End-to-end latency depends on the number of LLM calls and model response speed rather than on screenplay length. Prompt conversion and model routing are usually the most time-consuming steps; asset image generation is off by default and adds text-to-image calls when enabled.</p>
 
-<h2>Common Configuration</h2>
+## Common Configuration
+
 <table>
 <thead>
 <tr>
@@ -487,7 +495,7 @@ agent = create_penshot_agent(config=config)
 <p>The <code>llm_model</code>, <code>enable_memory</code> and <code>enable_quality_audit</code> fields from older docs are not part of <code>ShotConfig</code>; the quality audit related fields are kept commented out in the source, so do not write code against the old examples.</p>
 </blockquote>
 
-<h2>Quality and Memory</h2>
+## Quality and Memory
 
 <div class="mermaid">flowchart TB
     A[Stage artifacts] --&gt; B[11 rule checks]
@@ -522,7 +530,8 @@ agent = create_penshot_agent(config=config)
 
 <p>Default parameters of the three memory layers: the short-term layer keeps 20 messages with a TTL of 3600 seconds; the medium-term summary is capped at 500 tokens and falls back to the summary restored from disk when the session history is empty; long-term retrieval uses <code>k=3</code> with a similarity threshold of 0.7, and the vector store keeps up to 500 records, pruning the oldest once exceeded. All three layers extend <code>BaseMemoryLayer</code>, and key-based read/write with exact hits landed in 0.4.8. Cross-fragment character and prop continuity comes mainly from the consistency contract, asset anchors, the shot timeline and <code>continuity_notes</code>; the memory system is an enhancement rather than the only source.</p>
 
-<h2>Troubleshooting</h2>
+## Troubleshooting
+
 <table>
 <thead>
 <tr>
@@ -585,7 +594,8 @@ agent = create_penshot_agent(config=config)
 </tbody>
 </table>
 
-<h2>Next Steps</h2>
+## Next Steps
+
 <p>If you need an HTTP service or an MCP entry point, start it directly after installation; you can also run it in a container:</p>
 
 ```bash

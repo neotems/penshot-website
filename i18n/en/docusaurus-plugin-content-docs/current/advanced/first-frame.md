@@ -9,7 +9,8 @@ keywords: ["first frame","image-to-video","image_to_video","image_prompt","motio
 
 <blockquote>This page corresponds to the v0.4.9 source. PenShot only outputs first-frame prompts, motion prompts and asset references; it does not call image or video APIs.</blockquote>
 
-<h2>Understand it in 30 seconds</h2>
+## Understand it in 30 seconds
+
 <table>
 <thead>
 <tr><th style="text-align:left">Problem</th><th style="text-align:left">How two-stage generation handles it</th></tr>
@@ -23,7 +24,7 @@ keywords: ["first frame","image-to-video","image_to_video","image_prompt","motio
 </tbody>
 </table>
 
-<h2>Quick start: decide on and consume the first frame</h2>
+## Quick start: decide on and consume the first frame
 
 ```python
 from penshot.api import create_penshot_agent
@@ -59,7 +60,8 @@ for package in route_plan["adapted_packages"]:
 
 <p>If downstream does not generate first frames itself, it can also execute <code>first_frame_instruction</code> directly; that instruction already spells out whether to generate the frame first or use an existing one.</p>
 
-<h2>Which fragments use two-stage generation</h2>
+## Which fragments use two-stage generation
+
 <p>The routing node decides on two-stage generation before selecting the model by rule. Any one of the following conditions triggers it:</p>
 
 <table>
@@ -90,7 +92,8 @@ for package in route_plan["adapted_packages"]:
     S --&gt;|No| T2V</div>
 
 
-<h2>How the first-frame prompt is assembled</h2>
+## How the first-frame prompt is assembled
+
 <p>The first-frame builder assembles the first-frame prompt in a fixed order. This differs from the "studio turnaround" structure of the character turnaround sheet, so turnaround prompts are never reused directly.</p>
 
 <table>
@@ -121,7 +124,8 @@ neo-noir, cinematic, moody lighting
 
 <p>If there is no visual content at all after cleaning, the first frame appends <code>empty scene, no people</code> so that the frame does not consist solely of sound description. Pure broadcast and pure voice-over fragments usually end up here.</p>
 
-<h2>Static frame and motion sequence</h2>
+## Static frame and motion sequence
+
 <p>The first frame can only carry the image from before the motion starts; otherwise the text model and the video model receive contradictory information. The builder splits the fragment description into two parts:</p>
 
 <table>
@@ -138,7 +142,8 @@ neo-noir, cinematic, moody lighting
 
 <p>Example: the fragment description "林然站在霓虹灯下，雨水顺着伞沿落下，随后他转身走进小巷". The first motion cue is "落下", so the static frame keeps only "林然站在霓虹灯下" and everything after it goes into <code>motion_prompt</code>. If the fragment itself begins with motion, the static frame is empty and the first frame is made up of the shot size, character and scene.</p>
 
-<h2>The three roles of asset references</h2>
+## The three roles of asset references
+
 <table>
 <thead>
 <tr><th style="text-align:left">role</th><th style="text-align:left">as_first_frame</th><th style="text-align:left">required</th><th style="text-align:left">Purpose</th></tr>
@@ -157,7 +162,8 @@ neo-noir, cinematic, moody lighting
 <li><code>asset_ref</code> only carries scene first-frame references from the downstream manifest, never writes the image URL of a character turnaround sheet, and never falls back to the old reference in the contract.</li>
 </ul>
 
-<h2>The two forms of first_frame_instruction</h2>
+## The two forms of first_frame_instruction
+
 <table>
 <thead>
 <tr><th style="text-align:left">Scenario</th><th style="text-align:left">Instruction</th></tr>
@@ -171,7 +177,8 @@ neo-noir, cinematic, moody lighting
 
 <p>The second form is a declarative instruction: PenShot does not generate images, it only hands downstream the complete "generate first, then drive" steps. If downstream already has its own first-frame generation strategy, it can ignore this text and use <code>image_prompt</code> and <code>motion_prompt</code> directly.</p>
 
-<h2>Scene anchoring: automatic replacement and blocking</h2>
+## Scene anchoring: automatic replacement and blocking
+
 <p>The scene a fragment belongs to is resolved as "fragment → shot → contract scene", but the text may explicitly name a different location. When the first-frame asset and the textual scene disagree, the router runs a deterministic check; content inside dialogue quotes does not take part in the check, and the scene location vocabulary covers common Chinese and English aliases and synonyms. Words of the same family for one location (such as 咖啡店 / 咖啡厅 / 咖啡馆, 街角 / 街景) are matched together, so a correct location is not judged as a conflict and used to block the fragment.</p>
 
 <table>
@@ -188,7 +195,8 @@ neo-noir, cinematic, moody lighting
 
 <p>On automatic replacement the first-frame prompt must come from the same source as the replaced asset; otherwise you get the contradiction of "the asset is a classroom while the prompt says corridor". Blocked fragments appear in <code>route_plan.blocked_fragments</code>, and downstream must not put them into the render queue.</p>
 
-<h2>Checks during routing</h2>
+## Checks during routing
+
 <p>After routing completes, Gate 1 runs structural and logical checks on the prompt packages, and the asset constraint check adds clothing degradation requirements. Fragment-level issues are written to <code>package.warnings</code> and set <code>requires_special_attention</code>; cross-fragment issues are written to <code>route_plan.warnings</code>. These warnings do not block rendering by default; only a scene anchoring failure changes the status to <code>needs_manual_fix</code>.</p>
 
 <table>
@@ -206,7 +214,8 @@ neo-noir, cinematic, moody lighting
 </tbody>
 </table>
 
-<h2>Troubleshooting common issues</h2>
+## Troubleshooting common issues
+
 <table>
 <thead>
 <tr><th style="text-align:left">Symptom</th><th style="text-align:left">Cause and handling</th></tr>
@@ -221,7 +230,7 @@ neo-noir, cinematic, moody lighting
 </tbody>
 </table>
 
-<h2>Verification and source</h2>
+## Verification and source
 
 ```bash
 pytest tests/unit/test_image_to_video_routing.py \

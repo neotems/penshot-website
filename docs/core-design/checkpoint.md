@@ -9,7 +9,9 @@ keywords: ["检查点","断点恢复","LangGraph checkpoint","SQLite","任务恢
 <blockquote>
 <p><strong>事实边界</strong>：本页描述 <code>WorkflowCheckpointer</code>（<code>workflow_checkpointer.py</code>）与 <code>MultiAgentPipeline</code> 的实际接线，对应 v0.4.9 源码。检查点保存的是过程态，不能替代业务结果存档；多副本共享同一 SQLite 文件仍不安全。</p>
 </blockquote>
-<h2>能力边界</h2>
+
+## 能力边界
+
 <table>
 <thead>
 <tr>
@@ -51,7 +53,9 @@ keywords: ["检查点","断点恢复","LangGraph checkpoint","SQLite","任务恢
 </tr>
 </tbody>
 </table>
-<h2>写入机制</h2>
+
+## 写入机制
+
 <p>LangGraph 的 <code>BaseCheckpointSaver</code> 定义保存与读取接口。工作流在每个 super-step 边界写入一条快照：同步执行走 <code>put</code> / <code>get_tuple</code>，异步执行走 <code>aput</code> / <code>aget_tuple</code>。快照保存的是过程态而非结果态，因此可支撑回溯与续跑。</p>
 
 <div class="mermaid">sequenceDiagram
@@ -77,7 +81,9 @@ keywords: ["检查点","断点恢复","LangGraph checkpoint","SQLite","任务恢
 
 <p>上图是 LangGraph 的完整读写路径。PenShot 已接通写入循环与“查询历史 → 恢复状态”：同一任务重复执行时会复用最近时间线；若上一轮已正常跑完，则从新输入开始。</p>
 <p>检查点记录以 <code>(thread_id, checkpoint_ns, checkpoint_id)</code> 为联合主键。<code>checkpoint_ns</code> 是子图命名空间，顶层图默认为空字符串；<code>checkpoint_id</code> 按执行顺序递增。同一 <code>thread_id</code> 对应一条完整时间线，更换 <code>thread_id</code> 即产生新时间线。</p>
-<h2>存储模式与降级</h2>
+
+## 存储模式与降级
+
 <table>
 <thead>
 <tr>
@@ -125,7 +131,9 @@ keywords: ["检查点","断点恢复","LangGraph checkpoint","SQLite","任务恢
     end</div>
 
 <p>SQLite 连接建立后执行 <code>PRAGMA journal_mode=WAL</code> 与 <code>PRAGMA synchronous=NORMAL</code>。WAL 改善单文件读写并发，但不改变 <code>SqliteSaver</code> 的定位：轻量、同步、面向小规模场景，不以多线程扩展为目标。</p>
-<h2>文件与表结构</h2>
+
+## 文件与表结构
+
 <p>每个任务一个数据库文件，目录按剧本隔离；隔离依赖路径拼装，而不是数据库字段。</p>
 
 ```text
@@ -176,11 +184,14 @@ CREATE TABLE IF NOT EXISTS writes (
         DB --&gt; Storage
     end</div>
 
-<h2>快照内容与观测</h2>
+## 快照内容与观测
+
 <p>一条 <code>checkpoints</code> 记录包含执行后的通道值、父检查点 ID、序列化类型与元数据；<code>writes</code> 保存尚未合并进通道的 pending writes，用于重放同一 super-step 内已完成的节点输出。两者都由 LangGraph 序列化，业务代码不应直接解析 BLOB。</p>
 <p>观测以数据库为准。执行 <code>SELECT thread_id, COUNT(*) FROM checkpoints GROUP BY thread_id;</code> 可确认同一任务的时间线数量；执行 <code>SELECT COUNT(*) FROM checkpoints;</code> 可确认写入是否真的发生。同一 <code>task_id</code> 重复运行应命中同一 <code>thread_id</code>；若时间线随运行次数持续增长，说明任务标识被重新分配。</p>
 <p>检查点不保存 LLM 请求与响应原文。需要复现提示词时，应结合业务日志、模板版本与输入剧本；磁盘占用随任务数与 super-step 数线性增长，长剧本单任务会产生较多快照。</p>
-<h2>WorkflowCheckpointer</h2>
+
+## WorkflowCheckpointer
+
 <p>门面类封装模式选择、存储路径与连接管理，对外提供 saver 和运行配置。</p>
 
 <div class="mermaid">flowchart TB
@@ -236,7 +247,8 @@ CREATE TABLE IF NOT EXISTS writes (
 </tbody>
 </table>
 <p><code>CheckpointerFactory</code> 以 <code>{script_id}_{task_id}</code> 为键、<code>threading.RLock</code> 加锁复用实例，避免重复创建 SQLite 连接。管线 <code>close()</code> 调用 <code>release_checkpointer</code>；应用关闭钩子调用 <code>close_all_checkpointers()</code>，连接可以正常释放。</p>
-<h2>调用链与续跑判定</h2>
+
+## 调用链与续跑判定
 
 ```text
 # workflow_pipeline.py —— 初始化时创建管理器
@@ -306,7 +318,9 @@ final_result = await self._enhanced_workflow_execution(
     W4 --&gt; R2</div>
 
 <p>续跑只跳过已完成节点，不改变业务语义：若上一轮在人工干预或错误处理处停止，仍会按当前配置重新进入对应分支。检查点的价值因此从“事后分析”扩展为“失败任务继续执行”；但业务结果仍应单独存档。</p>
-<h2>异步执行边界</h2>
+
+## 异步执行边界
+
 <p><code>ainvoke</code> 会调用 saver 的 <code>aput</code> / <code>aget_tuple</code> / <code>alist</code>，同步版 <code>SqliteSaver</code> 对这三个方法一律抛出 <code>NotImplementedError</code>。项目因此把执行链路整体切回同步 <code>invoke</code>，并在回退路径中保留了被注释的 <code>await workflow.ainvoke(...)</code>。</p>
 
 <div class="mermaid">flowchart LR
@@ -346,7 +360,9 @@ final_result = await self._enhanced_workflow_execution(
 </tbody>
 </table>
 <p>两条链路不能交叉：异步工作流配同步 saver 会在首次写入时直接失败；同步工作流配异步 saver 则拿不到协程结果。选择哪条取决于调用方是否已经在事件循环内。</p>
-<h2>配置项</h2>
+
+## 配置项
+
 <table>
 <thead>
 <tr>
@@ -389,7 +405,9 @@ final_result = await self._enhanced_workflow_execution(
 </tbody>
 </table>
 <p><code>checkpoint_mode</code> 的注释仍列出 <code>postgres</code>，但枚举只有 <code>MEMORY</code> 与 <code>SQLITE</code>。传入其他值时 <code>_determine_mode</code> 会落入 <code>auto</code> 分支，按 SQLite 逻辑处理，不会报错。</p>
-<h2>常见失效</h2>
+
+## 常见失效
+
 <table>
 <thead>
 <tr>
@@ -426,14 +444,18 @@ final_result = await self._enhanced_workflow_execution(
 </tr>
 </tbody>
 </table>
-<h2>剩余边界</h2>
+
+## 剩余边界
+
 <ol>
 <li>续跑依赖最近快照。如果失败前最后一个 super-step 已把 <code>next</code> 清空，任务会按新输入从头执行；需要严格幂等时仍应在业务层做结果校验。</li>
 <li>清理只按任务文件数量截断，不按业务时间或剧本状态筛选；跨剧本保留策略需在上层运维处理。</li>
 <li>SQLite 仍是单机后端。多副本共享同一路径会争用写锁，不能当作分布式检查点使用。</li>
 </ol>
 <p>更远的方向是切换 <code>AsyncSqliteSaver</code> 以支持异步链路，或引入 Postgres / Redis 后端实现多机共享；这些属于后续版本范围，不是当前能力。</p>
-<h2>上线核对</h2>
+
+## 上线核对
+
 <ul>
 <li>启动日志中不存在“依赖未安装”或“SQLite 不可用”的 warning。</li>
 <li><code>data/checkpoints</code> 存在且可写；容器部署时挂载持久卷，避免随镜像重建丢失。</li>

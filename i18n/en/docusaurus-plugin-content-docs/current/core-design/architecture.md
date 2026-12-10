@@ -7,7 +7,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>PenShot (<code>story-shot-agent</code>) is a screenplay-to-storyboard workflow built on LangGraph: the ingestion layer receives the script, the task layer queues and schedules it, and <strong>eight business nodes</strong> generate storyboard prompts, the asset plan, and model routing results in sequence, while four control nodes handle loop counting, error rollback, human intervention, and result finalization. The current version is <strong>v0.4.9</strong>.</p>
 
-<h2>Layered Architecture</h2>
+## Layered Architecture
+
 <p>The system is divided into five layers—ingestion, task, workflow, agent, and memory—each of which can degrade independently; at the output end, WorkflowOutputFixer repairs the fragment sequence and returns it as JSON.</p>
 
 
@@ -87,7 +88,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 </tbody>
 </table>
 
-<h3>Tech Stack</h3>
+### Tech Stack
+
 <table>
 <thead>
 <tr>
@@ -133,7 +135,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>Callers can choose from four entry points, but all of them ultimately converge on <code>TaskFactory</code>: the Python API suits script embedding, the REST API suits service deployments, the MCP Server targets agent tool calls, and the CLI is for local debugging. The entry layer does not hold state; task progress is written back uniformly by the task layer.</p>
 
-<h2>Node Composition</h2>
+## Node Composition
+
 <p>The core workflow contains eight business nodes and four control nodes. Business nodes produce content; control nodes generate no content and only handle counting, routing, fallback, and finalization, so they do not participate in quality scoring.</p>
 
 
@@ -316,7 +319,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>For how routing artifacts are consumed, see <a href="/docs/advanced/model-routing">Model Routing</a>; for the asset plan and downstream backfill, see <a href="/docs/advanced/asset-handoff">Asset Plan and Handoff</a>; for the two-stage rules on first frames and image-to-video, see <a href="/docs/advanced/first-frame">First Frame and Image-to-Video</a>.</p>
 
-<h2>Workflow and Decision Routing</h2>
+## Workflow and Decision Routing
+
 <p>After each business node executes, <code>PipelineDecision</code> converges the outcome into one of eight states, which LangGraph conditional edges then use for routing.</p>
 
 
@@ -429,7 +433,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>SUCCESS and VALID both mean release, but they differ semantically: SUCCESS is considered fully qualified, while VALID indicates acceptable minor issues—execution continues with known defects but without repair parameters. Only NEEDS_REPAIR passes repair parameters to the next generation round; NEEDS_RETRY only resets the current node and does not modify inputs. NEEDS_ASSET_EDIT is triggered by human intervention and only allows editing asset prompts, without changing locked fields such as character identity.</p>
 
-<h3>Decision Routing Table</h3>
+### Decision Routing Table
+
 <table>
 <thead>
 <tr>
@@ -513,7 +518,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>After GENERATE_OUTPUT aggregates the artifacts from each stage, WorkflowOutputFixer applies structural repairs to the fragment sequence and then serializes it as JSON returned to the caller. This layer only performs structural repairs and does not call the model again.</p>
 
-<h3>Task Sequence Overview</h3>
+### Task Sequence Overview
+
 <p>The following sequence shows one task from submission and enqueueing through the eight-stage execution to the result callback. The diagram omits individual LOOP_CHECK interventions; task state is written to Redis through TaskRepository.</p>
 
 
@@ -586,7 +592,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
     API--&gt;&gt;User: 43. Return storyboard data</div>
 
 
-<h2>Three-Tier Loop Protection</h2>
+## Three-Tier Loop Protection
+
 <p>Three independent counters constrain node spinning, stage retries, and the global budget respectively; hitting any one of them trips the circuit breaker.</p>
 
 <table>
@@ -699,7 +706,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p><code>node_max_loops</code> prevents a node from spinning inside the graph; <code>stage_max_retries</code> increments only when that stage's quality falls short and a retry with repair parameters is needed. A separate <code>max_continuity_retries=3</code> controls the continuity repair loop. When the global counter reaches 80% of its limit, a Warning log is emitted; once the limit is hit, no further retries occur.</p>
 
-<h2>Task Queue and Persistence</h2>
+## Task Queue and Persistence
+
 <p>Tasks are enqueued in the order CRITICAL &gt; HIGH &gt; NORMAL &gt; LOW, and AsyncTaskProcessor fetches them by priority under a concurrency semaphore. Defaults are <code>max_concurrent=10</code> and <code>queue_size=1000</code>; the queue is a plain <code>list</code> with ordered insertion on enqueue, and <code>cancel_task</code> iterates and deletes by task_id.</p>
 
 <p>Task records use <code>task_id</code> as the primary key and store the state, current stage, progress, result metadata, and timestamps. The state moves from PENDING to PROCESSING, and the result is written once execution finishes; <code>recover_task(task_id)</code> can soft-reset a single task to PENDING, set its stage to recovered, and reset progress to zero, for manual re-submission.</p>
@@ -735,7 +743,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>At startup, <code>recover_pending_tasks(max_age_hours=2)</code> selects PENDING / PROCESSING tasks from within the last 2 hours, rebuilds them at NORMAL priority, and appends them to the tail of the queue. Recovery re-runs from the task's starting point rather than resuming from a checkpoint; tasks outside the window are neither marked nor deleted and simply wait for their TTL to expire. For checkpoint details, see <a href="/docs/core-design/checkpoint">Checkpoints and Recovery</a>.</p>
 
-<h2>Quality Repair Loop</h2>
+## Quality Repair Loop
+
 <p>Quality assurance uses “lightweight pre-checks + heavy final checks”: nodes deal with local issues such as format, duration, and empty values, while AUDIT_QUALITY performs centralized rule-based and in-depth LLM review and converts issues into repair parameters.</p>
 
 <p>Pre-checks and the final review have clearly separated duties: in-node checks only handle format, duration, and empty-value issues that the node itself can repair, preventing obviously unqualified artifacts from reaching downstream; AUDIT_QUALITY reads the complete prompt package and routing results, merges rule checks with in-depth LLM review, and produces a report. Repair costs more than a single generation, so only issues that reach the repair threshold are sent back, while minor issues are released directly.</p>
@@ -775,12 +784,14 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>Repair parameters are written into <code>state.domain.repair_params</code> keyed by <code>PipelineNode</code>, and each node reads only its own keys; instance state is cleared after successful application. Repair retries count toward both the stage-level and global-level counters, so they cannot loop indefinitely. The status is determined by severity rules: any ERROR → <code>FAILED</code>, any CRITICAL → <code>CRITICAL_ISSUES</code>, two MAJOR or one MAJOR plus two MODERATE → <code>MAJOR_ISSUES</code>, any MODERATE → <code>MODERATE_ISSUES</code>, any WARNING or a check pass rate below 90% → <code>MINOR_ISSUES</code>, and all clear → <code>PASSED</code>. The score is the check pass rate minus violation deductions (INFO 1%, WARNING 5%, MODERATE 15%, MAJOR 30%, CRITICAL 50%, ERROR 100%, capped by count). MINOR with no more than 3 violations is released, and FAILED with a score ≥80 is likewise released; since 0.4.9, moderate issues that the current repair round has honestly marked as “no automatic strategy” no longer repeatedly trigger repair; when critical or major issues exceed 2, <code>needs_human_review</code> is set.</p>
 
-<h2>Error Handling</h2>
+## Error Handling
+
 <p>ERROR_HANDLER defines seven error classes (NETWORK / TIMEOUT / RATE_LIMIT / VALIDATION / CONFIG / BUSINESS / UNKNOWN), four severity levels (LOW~CRITICAL), and six actions (RETRY / DELAY_RETRY / REPAIR / HUMAN / ABORT / IGNORE). Rollback targets are mapped by error source: audit or continuity failures → CONVERT_PROMPT; loop check failures or unknown sources → PARSE_SCRIPT. Asset and routing sources are not in the mapping table and default to rolling back to PARSE_SCRIPT.</p>
 
 <p>The recovery strategy uses the error source to determine the rollback target and the severity to determine whether a human is needed; ABORT does not enter error handling and directly ends graph execution. The error handling node itself also has a loop limit, avoiding repeated cycles between rollback and renewed failure.</p>
 
-<h3>Key Defaults</h3>
+### Key Defaults
+
 <table>
 <thead>
 <tr>
@@ -850,7 +861,8 @@ keywords: ["PenShot architecture","LangGraph","workflow orchestration","state ma
 
 <p>The following issues are all reproducible in the current version and should be evaluated item by item before deployment; paths marked “not wired” will not roll back automatically.</p>
 
-<h2>Current Limitations</h2>
+## Current Limitations
+
 <table>
 <thead>
 <tr>

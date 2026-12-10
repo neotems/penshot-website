@@ -7,7 +7,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>PenShot's eight-stage workflow is orchestrated by LangGraph: each business node completes one round of content production, a decision function returns one of eight states, and control then proceeds to the next node, retries, repairs, or hands off to a human.</p>
 
-<h2>Node Overview</h2>
+## Node Overview
+
 <p>Business nodes execute in the order “parse → asset plan → segmentation → splitting → conversion → model routing → audit → guardian”; after segmentation, splitting, conversion, and routing succeed, control first passes through LOOP_CHECK, while error handling and human intervention provide the global fallback.</p>
 
 
@@ -186,7 +187,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Each node's artifacts are attached uniformly under <code>state.domain</code>, with keys corresponding to stages; fragment IDs start with <code>frag_</code>, and elements without an ID are completed as <code>elem_{场景序号}_{元素序号}</code>. A node reads only upstream artifacts and its own repair parameters, and never modifies the keys of other nodes.</p>
 
-<h2>Script Parsing PARSE_SCRIPT</h2>
+## Script Parsing PARSE_SCRIPT
+
 <p>Normalizes scripts of any format into a structured intermediate representation, extracting only semantic elements without writing timing information; durations are left entirely to the downstream shot segmentation.</p>
 
 
@@ -221,7 +223,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 </tbody>
 </table>
 
-<h3>Format Detection</h3>
+### Format Detection
+
 <p><code>_detect_script_format</code> classifies by priority using regex, and selects the corresponding system prompt once a match is found; if nothing matches, it falls back to the generic prompt without raising an error.</p>
 
 <table>
@@ -266,12 +269,14 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 </tbody>
 </table>
 
-<h3>Quality Evaluation and Validation</h3>
+### Quality Evaluation and Validation
+
 <p><code>_evaluate_completeness</code> produces a five-dimension weighted score: scenes 0.25, characters 0.25, dialogue 0.20, action 0.20, and overall coverage 0.10; it then deducts <code>min(0.2, 问题数 × 0.05)</code>. Element <code>sequence</code> values are aggregated and validated as 1…N; discontinuities only log a Warning without blocking the flow; a missing <code>id</code> is completed as <code>elem_{场景序号}_{元素序号}</code>.</p>
 
 <p>The parsing stage also writes global style anchors and provenance information (<code>style_anchor_provenance</code>) for reuse by the asset plan and prompt conversion. Failure and degradation: when the result is empty or completeness is too low, <code>decide_after_parsing</code> routes back to this node for a retry; when regex detection misses, it falls back to the <code>MIXED_FORMAT</code> generic prompt; there is no backtracking to the original text offsets, so the correctness of <code>sequence</code> depends on the quality of the LLM output.</p>
 
-<h2>Asset Plan GENERATE_ASSETS</h2>
+## Asset Plan GENERATE_ASSETS
+
 <p>Converts characters, props, and scenes into reusable asset anchor specifications, and by default <strong>only produces a declarative plan</strong> without calling any external text-to-image service; it also accepts asset manifests backfilled by downstream, binding declarative <code>asset_id</code> values to real asset references. For fields, the two integration modes, and the manual editing flow, see <a href="/docs/advanced/asset-handoff">Asset Plan and Handoff</a>.</p>
 
 
@@ -364,7 +369,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Failure and degradation: when plan generation fails or image generation is not enabled, assets stay <code>pending</code> and segmentation continues; for the same character only the first appearance anchor is kept, and later clothing changes go into <code>outfit_sequence</code>, never overwriting the initial identity traits.</p>
 
-<h2>Shot Segmentation SEGMENT_SHOT</h2>
+## Shot Segmentation SEGMENT_SHOT
+
 <p>Divides the element sequence within a scene into visually independent shots, with shot size and duration. Both the LLM and rule-based implementations share the <code>ShotSequence</code> output, selected by <code>ShotSegmenterFactory</code> according to <code>enable_llm</code>.</p>
 
 
@@ -404,7 +410,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 </tbody>
 </table>
 
-<h3>Rule Mode</h3>
+### Rule Mode
+
 <table>
 <thead>
 <tr>
@@ -434,14 +441,16 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Shot size determination: a group containing dialogue → close-up <code>close_up</code>; containing scene description → wide shot <code>wide_shot</code>; otherwise → medium shot <code>medium_shot</code>. The <code>ShotType</code> enum has 13 members in total, and the prompt lists 8 usage scenarios for the LLM to choose from.</p>
 
-<h3>Duration Estimation</h3>
+### Duration Estimation
+
 <p>The duration given by the LLM is only a draft; after segmentation completes, <code>estimator_factory.estimate_sequence()</code> overwrites <code>shot.duration</code>. The action estimator starts from a 2.8-second medium-shot baseline, adds description complexity, speed keywords, scene mood, and character traits, then weights the result 0.4 : 0.6 against the <code>ActionDurationEstimatorTool</code> output, and finally clamps it to the shot-size range. <code>DurationEnhancer</code> handles boundary calibration, a minimum of 3.0 seconds for emotional close-ups, ×1.2 for openings/endings, and 0.3-second offsets between consecutive shots of the same type.</p>
 
 <p>After duration estimation, a storyboard self-check runs: whether shot types are uniform, whether adjacent duplicate shots exist, and whether every character is covered by some shot. Character coverage looks not only at <code>main_character</code> but also at the characters owning the elements inside a shot; “voice-only characters” such as voice-over or the other end of a phone call are counted through their dialogue elements and are no longer falsely reported as absent (<code>character_not_in_shots</code>).</p>
 
 <p>Failure and degradation: the estimator is a keyword-and-fixed-coefficient rule set that is not semantically aware; <code>merge_consecutive_actions=False</code> splits consecutive actions into multiple shots; the climax / transition rhythm coefficients in the enhancer are not yet referenced, so currently only opening / ending take effect.</p>
 
-<h2>Fragment Splitting SPLIT_VIDEO</h2>
+## Fragment Splitting SPLIT_VIDEO
+
 <p>Divides over-long shots into fragments that respect the per-fragment duration cap, and writes shot-level continuity information into fragment notes.</p>
 
 
@@ -515,7 +524,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Failure and degradation: when LLM splitting throws an exception, the error is logged and the system automatically degrades to rule-based even splitting. In LLM mode, <code>_should_use_llm_split</code> ends with an unconditional <code>return True</code>, so the branches for complex shots and dialogue keywords are effectively dead code; rule-based even splitting yields at most 3 fragments, so very long shots may still exceed 5.5 seconds; when dedupe merging is infeasible, the tail frames are truncated and must be reviewed against <code>truncation_report</code>.</p>
 
-<h2>Prompt Conversion CONVERT_PROMPT</h2>
+## Prompt Conversion CONVERT_PROMPT
+
 <p>Converts the fragment sequence into a prompt package for video and audio models, and recalls reusable templates; model adaptation and routing are left to the next node, and the conversion stage does not rewrite the target model.</p>
 
 
@@ -562,7 +572,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Failure and degradation: the conversion stage performs no strict format validation; compliance is left to the downstream audit; if template recall fails, it degrades to generation without templates and does not block the task. <code>AIAudioPrompt</code>'s field is named <code>voice_character</code>, but <code>get_model_specific_config()</code> references a non-existent <code>voice_id</code>, so calling that method raises <code>AttributeError</code>.</p>
 
-<h2>Model Routing ROUTE_MODEL</h2>
+## Model Routing ROUTE_MODEL
+
 <p>Runs “target model adaptation → rule routing → routing plan persistence” independently after prompt generation, decoupling prompt rebuilding from routing decisions. Routing failures do not block the main flow and only log warnings. For the capability table, feature extraction, and fallback strategy, see <a href="/docs/advanced/model-routing">Model Routing</a>; for first-frame construction and scene blocking, see <a href="/docs/advanced/first-frame">First Frame and Image-to-Video</a>.</p>
 
 
@@ -661,7 +672,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Failure and degradation: if routing throws an exception, <code>route_plan</code> is left empty, the decision layer logs a warning and continues to audit; the capability registry is static data, so new models require extending the registry and redeploying.</p>
 
-<h2>Quality Audit AUDIT_QUALITY</h2>
+## Quality Audit AUDIT_QUALITY
+
 <p>Runs the final programmatic check over the prompt package: 11 hard rules, severity-based status determination, and pass-rate scoring, merged with an in-depth LLM review to produce one of three outcomes—release, repair, or human. The rule-based implementation is <code>RuleQualityAuditor</code>.</p>
 
 
@@ -775,7 +787,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Failure and degradation: 5.5 seconds serves both as the splitting trigger threshold and as the audit red line, so a missed split is reported directly as an ERROR here; rule checks only cover verifiable right-or-wrong issues, so compliant but mediocre prompts can still pass. The model support check uses the capability registry, so registered models such as <code>kling_3</code> and <code>runway_gen4</code> are no longer misjudged. The rule-based audit does not call the model, so duration, empty-value, and structural conclusions are still available when the LLM is unavailable.</p>
 
-<h2>Continuity Guardian CONTINUITY_CHECK</h2>
+## Continuity Guardian CONTINUITY_CHECK
+
 <p>Checks six categories of issues across stages—character, scene, action, style, time, and prop—and layers contract-level checks on top. The base implementation is keyword- and numeric-rule based (<code>ContinuityGuardianChecker</code>), and the main-chain entry point <code>check_with_contract</code> additionally appends structured anchors, cross-chunk validation for long scripts, and style drift detection; it is not an LLM semantic review. The results drive upstream repairs.</p>
 
 
@@ -876,7 +889,8 @@ keywords: ["workflow nodes","script parsing","asset generation","shot segmentati
 
 <p>Limitations are grouped by node; for cross-node routing and counting issues, see “Current Limitations” in <a href="/docs/core-design/architecture">Technical Architecture</a>.</p>
 
-<h2>Node-level Limitations</h2>
+## Node-level Limitations
+
 <table>
 <thead>
 <tr>

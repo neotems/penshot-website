@@ -9,7 +9,8 @@ keywords: ["模型路由","route_plan","ModelCapability","Runway Gen-4","Kling 3
 
 <blockquote>本页对应 v0.4.9 源码。路由只做选型与提示词适配，不调用任何视频生成接口；真实渲染仍由下游完成。</blockquote>
 
-<h2>30 秒了解</h2>
+## 30 秒了解
+
 <table>
 <thead>
 <tr><th style="text-align:left">问题</th><th style="text-align:left">路由的做法</th></tr>
@@ -24,7 +25,7 @@ keywords: ["模型路由","route_plan","ModelCapability","Runway Gen-4","Kling 3
 </tbody>
 </table>
 
-<h2>快速上手：读取 route_plan</h2>
+## 快速上手：读取 route_plan
 
 ```python
 from penshot.api import create_penshot_agent
@@ -47,7 +48,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>下游真正需要的是 <code>adapted_packages</code>：每个片段一份模型专属提示词包，包含 <code>prompt</code>、<code>negative_prompt</code>、<code>duration</code>、<code>camera</code>、<code>model_params</code>，以及在图生视频模式下的 <code>image_prompt</code>、<code>motion_prompt</code>、<code>references</code> 与 <code>asset_ref</code>。<code>decisions</code> 主要供解释、审计和监控使用。</p>
 
-<h2>五个模型的能力表</h2>
+## 五个模型的能力表
+
 <p>能力声明是路由匹配与提示词适配的共同依据。评分是 0 到 1 的相对值，用于比较而不是对外承诺。</p>
 
 <table>
@@ -63,7 +65,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>路由特征如何抽取</h2>
+## 路由特征如何抽取
+
 <p>路由节点读取每个 <code>AIVideoPrompt</code> 与全局契约，产出六个确定性特征。没有 LLM 参与，因此不会出现同一片段两次路由结果不同的情况。</p>
 
 <table>
@@ -80,7 +83,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>规则匹配与优先级</h2>
+## 规则匹配与优先级
+
 <p>默认配置开启路由（<code>routing.enabled: true</code>），规则按 <code>priority</code> 从大到小排序；优先级相同时按规则名升序。对每个片段，取第一条“条件全部满足且模型已注册”的规则。</p>
 
 <table>
@@ -98,7 +102,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>条件的组合是“与”：<code>min_duration</code> 与 <code>max_duration</code> 同时参与判断，未填写的字段不约束。一个片段可能同时满足多条规则，此时只采用优先级最高的一条，不会把多个模型拼在一起。</p>
 
-<h2>兜底策略</h2>
+## 兜底策略
+
 <table>
 <thead>
 <tr><th style="text-align:left">情况</th><th style="text-align:left">结果</th><th style="text-align:left">decision.reason</th></tr>
@@ -113,7 +118,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>关闭 <code>routing.enabled</code> 后不再匹配规则，但“未注册模型 → 默认模型”和时长兜底仍然生效。这样即使下游传入一个 PenShot 不认识的模型名，也不会产出无法消费的路由。</p>
 
-<h2>route_plan 结构</h2>
+## route_plan 结构
+
 <table>
 <thead>
 <tr><th style="text-align:left">字段</th><th style="text-align:left">说明</th></tr>
@@ -145,7 +151,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>同一份提示词，五种适配风格</h2>
+## 同一份提示词，五种适配风格
+
 <p>路由选中模型后，会按该模型的习惯重写提示词。差异不只是模型名，还包括正向前缀、负向词、相机表述与生成参数。</p>
 
 <table>
@@ -163,7 +170,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>如果提示词阶段已经产出结构化 <code>camera</code>，且目标模型支持结构化相机控制，适配器会直接透传该参数，不再生成文字相机描述；不支持时降级为模型惯用的文字表述。片段时长统一收敛为 <code>min(片段时长, 模型最大时长)</code>，被收敛时 Gate 1 会写入告警。</p>
 
-<h2>与图生视频的关系</h2>
+## 与图生视频的关系
+
 <p>路由节点先执行两段式判定，再执行规则路由。两条链路的分工是：</p>
 
 <table>
@@ -178,7 +186,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>规则可以把片段改成 <code>text_to_video</code>，此时两段式字段会被清空，避免下游拿到失效的资产引用；改成 <code>image_to_video</code> 时，已有的引用、首帧提示词、动作提示词、告警与状态会被保留。若片段没有经过片段级首帧构建，路由会补一份静态首帧提示词与动作提示词，不会让图生视频包缺少首帧。</p>
 
-<h2>配置与扩展</h2>
+## 配置与扩展
+
 <p>默认规则位于 <code>src/penshot/config/settings.yaml</code> 的 <code>routing</code> 段。新增模型分两步：</p>
 
 <ol>
@@ -206,7 +215,8 @@ register_model(
 
 <p>注册表是进程内静态表，不会持久化；每个需要路由的进程都要完成注册。适配器工厂会先归一模型名（忽略大小写，<code>runway</code>、<code>kling</code>、<code>sora</code>、<code>pika</code>、<code>luma</code> 等旧名映射到规范名），再查适配器注册表。当前只内置上述五个模型：只注册能力而没有适配器时，工厂会回退到默认的 <code>runway_gen4</code> 适配器，提示词包的 <code>target_model</code> 也会变成 <code>runway_gen4</code>。要让自定义模型真正参与路由，需要同时提供并注册适配器。</p>
 
-<h2>边界与排查</h2>
+## 边界与排查
+
 <table>
 <thead>
 <tr><th style="text-align:left">现象</th><th style="text-align:left">原因与处理</th></tr>
@@ -221,7 +231,7 @@ register_model(
 </tbody>
 </table>
 
-<h2>验证与源码</h2>
+## 验证与源码
 
 ```bash
 pytest tests/unit/test_route_model.py \

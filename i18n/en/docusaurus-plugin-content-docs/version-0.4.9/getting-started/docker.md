@@ -7,7 +7,8 @@ keywords: ["PenShot Docker","Docker deployment","docker compose","REST service",
 
 <p>PenShot ships an official container image that packages the REST service, the task pool and the workflow into a single process. The image listens on port 8000 by default and includes a health check; add Redis when tasks and short-term memory need to be shared across processes.</p>
 
-<h2>Image and Container</h2>
+## Image and Container
+
 <table>
 <thead>
 <tr><th style="text-align:left">Item</th><th style="text-align:left">Description</th></tr>
@@ -23,7 +24,8 @@ keywords: ["PenShot Docker","Docker deployment","docker compose","REST service",
 </table>
 <p>Both registries publish the same image. Pin a version tag in production so <code>latest</code> does not drift with main. The container runs only the REST service and contains no reverse proxy, TLS or authentication; put it behind a gateway before exposing it, and MCP protocol clients cannot connect to port 8000 directly.</p>
 
-<h2>Quick Start</h2>
+## Quick Start
+
 <p>Prepare <code>.env</code> first with at least the chat model, and add the embedding model when you use memory or semantic retrieval:</p>
 
 ```ini
@@ -50,7 +52,8 @@ curl http://localhost:8000/health
 
 <p>A <code>{&quot;status&quot;:&quot;healthy&quot;}</code> response from the health check only means the process is ready; it does not mean the model keys work. With a wrong model configuration the container still starts, and the failure happens during task execution with the error written to the logs. For a first deployment, submit a short screenplay to verify the full path from submission to result.</p>
 
-<h3>Passing Environment Variables Directly</h3>
+### Passing Environment Variables Directly
+
 <p>If you would rather not maintain <code>.env</code>, inject configuration one flag at a time with <code>-e</code> in <code>docker run</code>. PowerShell uses a backtick for line continuation:</p>
 
 ```bash
@@ -70,7 +73,8 @@ docker run -d `
 <p>On Linux / macOS replace the trailing backticks with <code>\</code>. <code>PENSHOT_REDIS_URL</code> can be omitted: without an external Redis a single container uses its in-process task pool and memory. With an external Redis, write <code>redis://host:6379/0</code> when there is no password and <code>redis://:PASSWORD@host:6379/0</code> when there is one; never put the password in the username position. <code>host.docker.internal</code> works on Docker Desktop; on Linux add <code>--add-host=host.docker.internal:host-gateway</code> or use the service name inside the container network.</p>
 <p>Keys written directly into the command end up in your shell history and can be read with <code>docker inspect</code>; for long-running deployments prefer <code>--env-file</code> or your container platform's secret management.</p>
 
-<h2>Docker Compose</h2>
+## Docker Compose
+
 <p>The Compose file shipped with the repository builds the image from local source and starts a Redis 7 instance:</p>
 
 ```bash
@@ -87,7 +91,7 @@ docker compose logs -f story-shot-agent
 <p>The application waits for Redis to become healthy before starting. The default Redis password is <code>123456</code>; the <code>--requirepass</code> value in <code>docker-compose.yml</code> and the application's <code>PENSHOT_REDIS_PASSWORD</code> must be changed together; data is written to the <code>redis_data</code> volume. The application side is limited to 2 CPU / 2 GB, and logs rotate at 10 MB × 3. Stop it with <code>docker compose down</code>; adding <code>-v</code> also deletes the Redis data.</p>
 <p>In Compose, <code>image: penshot:latest</code> together with <code>build: .</code> means a local build that does not pull the official image. To use only the published image, switch to the <code>docker run</code> command above, or remove <code>build</code> and point <code>image</code> at <code>neotems/penshot:latest</code>.</p>
 
-<h2>Deployment Topology</h2>
+## Deployment Topology
 
 <div class="mermaid">flowchart LR
     C["Caller / frontend"] --&gt;|"HTTP :8000"| A["penshot container&lt;br/&gt;FastAPI /api/v1"]
@@ -101,7 +105,8 @@ docker compose logs -f story-shot-agent
 
 <p>A single container is a single process: the task pool, concurrency counters and <code>split_cache</code> all live inside it. With multiple replicas each replica is independent, so Redis must be shared to share task state and short-term memory. Checkpoints are currently write-only and never read (see <a href="/docs/core-design/checkpoint">Checkpoints and Recovery</a>), so putting the checkpoint directory on shared storage still does not enable resuming across replicas.</p>
 
-<h2>Data and Persistence</h2>
+## Data and Persistence
+
 <p>The image working directory is <code>/app</code>. Parsing results, template caches, SQLite checkpoints and local memory are written to <code>/app/data</code> by default; Compose does not mount that directory, so this data is lost when the container is recreated and only the Redis volume survives. Mount the data directory when you need to keep it:</p>
 
 ```bash
@@ -117,7 +122,7 @@ docker run -d --name penshot \
 <p>The container runs as uid 1000, so on Linux make sure the mounted directory is writable: <code>sudo chown -R 1000:1000 data</code>. Bind mounts on Docker Desktop usually need no extra handling. Redis uses its own <code>redis_data</code> volume; other caches are not persisted and are regenerated after the container is recreated.</p>
 <p>The paths above correspond to the default <code>development</code> configuration. The environment config file is selected by the <code>ENVIRONMENT</code> variable (default <code>development</code>, <code>production</code> also available), not by <code>PENSHOT_APP__ENVIRONMENT</code>. After switching to <code>production</code>, input, output, cache and model directories move to <code>/data/script-to-shot</code>, logs go to <code>/var/log/script-to-shot</code> and temporary files go to <code>/tmp/script-to-shot</code>; the embedding index, template cache, memory and checkpoints still use <code>./data/...</code> and therefore land under <code>/app/data</code>. Both kinds of directories must be mounted, otherwise data is lost when the container is recreated.</p>
 
-<h2>Startup and Health Checks</h2>
+## Startup and Health Checks
 
 <div class="mermaid">flowchart TD
     A["docker run / compose up"] --&gt; B["scripts.entrypoint start"]
@@ -135,7 +140,8 @@ docker inspect --format '{{.State.Health.Status}}' penshot
 
 <p>Both <code>/health</code> and <code>/api/v1/health</code> work; the container health check uses the former. Health status only covers the process and the HTTP listener; it does not verify that the LLM, embedding model or Redis are available.</p>
 
-<h2>Updates and Scaling</h2>
+## Updates and Scaling
+
 <p>After updating the image, recreate the container and keep the data volume:</p>
 
 ```bash
@@ -151,7 +157,8 @@ docker run -d --name penshot \
 
 <p>For Compose, run <code>git pull &amp;&amp; docker compose up -d --build</code>. When scaling out, every replica must connect to the same Redis, otherwise tasks and short-term memory are invisible to each other. Checkpoints only support the <code>memory</code> and <code>sqlite</code> modes and there is no PostgreSQL backend; pointing <code>checkpoint_mode</code> at a shared SQLite path cannot handle concurrent writes and resume from a breakpoint across replicas either, because <code>thread_id</code> is not stable during execution and there is no read entry point. The task queue inside a container is not scheduled across replicas, and a failed task still runs again from the beginning.</p>
 
-<h2>FAQ</h2>
+## FAQ
+
 <table>
 <thead>
 <tr><th style="text-align:left">Symptom</th><th style="text-align:left">Cause and fix</th></tr>
@@ -166,7 +173,8 @@ docker run -d --name penshot \
 </tbody>
 </table>
 
-<h2>Deployment Limitations</h2>
+## Deployment Limitations
+
 <table>
 <thead>
 <tr><th style="text-align:left">Limitation</th><th style="text-align:left">Description</th></tr>

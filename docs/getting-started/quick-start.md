@@ -7,7 +7,8 @@ keywords: ["PenShot 安装","penshot pip","快速开始","LLM 配置","嵌入模
 
 <p>以下是从安装、配置到跑通第一个分镜任务的最小链路，示例使用 Python SDK；REST 与 MCP 调用见 <a href="/docs/integrations/integration">集成指南</a>，容器部署见 <a href="/docs/getting-started/docker">Docker 部署</a>。当前版本 <strong>v0.4.9</strong>。</p>
 
-<h2>前置条件</h2>
+## 前置条件
+
 <table>
 <thead>
 <tr>
@@ -46,7 +47,7 @@ keywords: ["PenShot 安装","penshot pip","快速开始","LLM 配置","嵌入模
 </table>
 <p>Redis 未配置或连接失败时，短期记忆自动降级为本地文件（<code>data/memory/{script_id}/</code>），任务不会中断；单进程 SDK 场景可以不装，多实例部署时各实例记忆互不可见。</p>
 
-<h2>安装</h2>
+## 安装
 
 ```bash
 pip install penshot
@@ -60,7 +61,8 @@ docker pull neotems/penshot
 
 <p>核心依赖包含 <code>langchain-openai</code>，OpenAI 与 DeepSeek 的 OpenAI 兼容接口可直接使用；Ollama 与 DashScope 分别在 <code>[full]</code> / <code>[docker]</code> 可选组中。<code>[full]</code> 还包含本地重排序依赖。缺少对应厂商 SDK 时请求会直接报错，不会静默切换模型。镜像的启动参数、Compose 与持久化配置见 <a href="/docs/getting-started/docker">Docker 部署</a>。</p>
 
-<h2>配置</h2>
+## 配置
+
 <p>在项目根目录创建 <code>.env</code>，最少配置对话模型、嵌入模型与可选的 Redis。对话侧支持 OpenAI、通义千问（DashScope）、DeepSeek 与 Ollama 四类厂商，<code>API_KEY</code> 支持 <code>${ENV_VAR}</code> 形式间接引用环境变量：</p>
 
 ```text
@@ -106,7 +108,8 @@ PENSHOT_REDIS_URL=redis://:123456@localhost:6379/0
 </table>
 <p><code>.env</code> 无需手动加载：导入 <code>penshot.config</code> 时会按当前目录、上两级父目录、用户配置目录、包安装目录、开发模式项目根目录的顺序搜索。需要覆盖已有变量时调用 <code>load_dotenv(override=True)</code>。完整键位参考仓库 <code>.env.example</code>，其中还包含 FALLBACK 备用厂商、检索器与 Redis 连接池配置。默认模型不可用时，可将 <code>PENSHOT_LLM__FALLBACK__*</code> 指向备用厂商；本地 Ollama 将 <code>BASE_URL</code> 指向 <code>http://localhost:11434/v1</code> 即可。</p>
 
-<h2>最小调用</h2>
+## 最小调用
+
 <p>准备一段短剧本，按“场景 → 角色 → 动作 → 台词”组织：</p>
 
 ```text
@@ -120,7 +123,7 @@ script = """
 
 <p>格式不强制，但以下信息越完整，跨片段的一致性越好：场景写明地点、时间与天气；动作写明角色、动作与情绪；台词单独成行并标注说话人；道具的颜色、材质与当前状态尽量具体。含糊描述会在提示词阶段被放大为片段之间的差异。</p>
 
-<h3>同步调用</h3>
+### 同步调用
 
 ```python
 from penshot.api import create_penshot_agent
@@ -137,7 +140,7 @@ if result and result.success:
 
 <p><code>breakdown_script()</code> 内部是“提交任务 + 等待结果”的封装，<code>wait_timeout</code> 默认 300 秒，超时返回 <code>None</code>，调用方必须判空。短剧本可以同步等待，长剧本推荐异步。</p>
 
-<h3>异步调用</h3>
+### 异步调用
 
 ```python
 import asyncio
@@ -170,7 +173,8 @@ asyncio.run(main())
 <li>必须调用 <code>shutdown()</code> 释放后台事件循环与线程，否则进程可能不退出。</li>
 </ul>
 
-<h3>资产回填</h3>
+### 资产回填
+
 <p>如果资产已由外部生成，可在提交任务时带上 <code>asset_manifest</code>，让片段直接引用首帧资产；批量方法对应 <code>asset_manifests</code> 参数。</p>
 
 ```text
@@ -193,7 +197,8 @@ task_id = agent.breakdown_script_async(script, asset_manifest=manifest)
 
 <p>未回填或回填失败的资产保持 <code>pending</code>，不阻断主流程；路由节点会把无法唯一匹配场景锚点的片段写入 <code>blocked_fragments</code>，供下游跳过渲染。</p>
 
-<h3>同步与异步的选择</h3>
+### 同步与异步的选择
+
 <table>
 <thead>
 <tr>
@@ -222,14 +227,15 @@ task_id = agent.breakdown_script_async(script, asset_manifest=manifest)
 </table>
 <p>同步封装的 300 秒只是调用方等待上限；异步任务本身的执行超时取 <code>InputState.timeout</code>，默认 600 秒。<code>ShotConfig.workflow_timeout</code>（默认 1800 秒）仅在未传 timeout 时作为兜底。</p>
 
-<h3>任务状态与回调</h3>
+### 任务状态与回调
+
 <ul>
 <li><code>get_task_status(task_id)</code> 返回字典，含 <code>status</code>、<code>stage</code>、<code>current_stage</code>、<code>progress</code> 等字段，可用于轮询进度。</li>
 <li><code>callback</code> 在任务完成时触发，参数为结果对象，可用于通知或落盘。</li>
 <li>任务进入终态后，可用 <code>get_task_result(task_id)</code> 直接取结果；任务池满时新任务进入队列，<code>queue_size</code> 为排队上限。</li>
 </ul>
 
-<h3>自定义配置</h3>
+### 自定义配置
 
 ```python
 from penshot import ShotConfig
@@ -245,7 +251,8 @@ agent = create_penshot_agent(config=config)
 
 <p>配置在创建 Agent 时注入，<code>breakdown_script()</code> 本身不接受 <code>config</code> 参数。LLM 采样参数位于嵌套的 <code>config.llm</code>，记忆容量位于记忆模块的 <code>MemoryConfig</code>，两者不在 <code>ShotConfig</code> 顶层。资产出图与模型路由由 <code>settings.yaml</code> 的 <code>image</code> 与 <code>routing</code> 段控制，不在 <code>ShotConfig</code> 中。</p>
 
-<h2>输出示例</h2>
+## 输出示例
+
 <p>成功结果是一个 JSON 包，节选结构如下（示例任务为 13 个片段、总时长 48.0 秒）：</p>
 
 ```json
@@ -304,7 +311,7 @@ agent = create_penshot_agent(config=config)
 </ul>
 <p>样例落盘文件中的音频字段名为 <code>audio_prompt</code>，当前 <code>AIVideoPrompt</code> 模型的字段名为 <code>audio</code>；编写解析代码时以模型定义为准。失败时 <code>success</code> 为 <code>false</code>，<code>message</code> 字段给出原因。</p>
 
-<h2>八阶段说明</h2>
+## 八阶段说明
 
 <div class="mermaid">flowchart LR
     subgraph Input["输入层"]
@@ -392,7 +399,8 @@ agent = create_penshot_agent(config=config)
 <p><code>split_video</code> 的分割路径由镜头时长决定：不超过 5.5 秒的镜头通常直接成为片段，不判断语义边界；超过阈值且 <code>enable_llm=True</code> 时交给 LLM，在动作停顿、句末或情绪转折处切分。关闭 LLM 时，超阈值镜头由规则路径按 2.5 秒左右等分；规则路径确定性强、无 API 成本，代价是割点可能落在动作中间。</p>
 <p>全链路耗时取决于 LLM 调用次数与模型响应速度，而非剧本字数。提示词转换与模型路由通常是最耗时的一环；资产出图默认关闭，开启后会额外产生文生图调用。</p>
 
-<h2>常用配置</h2>
+## 常用配置
+
 <table>
 <thead>
 <tr>
@@ -487,7 +495,7 @@ agent = create_penshot_agent(config=config)
 <p>旧文档中的 <code>llm_model</code>、<code>enable_memory</code>、<code>enable_quality_audit</code> 不在 <code>ShotConfig</code> 中；质量审查相关字段在源码中被注释保留，不要按旧示例编写代码。</p>
 </blockquote>
 
-<h2>质量与记忆</h2>
+## 质量与记忆
 
 <div class="mermaid">flowchart TB
     A[各阶段产物] --&gt; B[11 项规则检查]
@@ -522,7 +530,8 @@ agent = create_penshot_agent(config=config)
 
 <p>三层记忆的默认参数：短期保留 20 条消息、TTL 3600 秒；中期摘要上限 500 tokens，会话历史为空时回退到磁盘恢复的摘要；长期检索 <code>k=3</code>、相似度阈值 0.7，向量库保留上限 500 条，超出后清理最旧记录。三层统一继承 <code>BaseMemoryLayer</code>，按 key 的读写与精确命中在 0.4.8 已接通。跨片段的角色与道具衔接主要来自一致性契约、资产锚点、镜头时间轴与 <code>continuity_notes</code>，记忆系统提供的是增强而非唯一来源。</p>
 
-<h2>故障排查</h2>
+## 故障排查
+
 <table>
 <thead>
 <tr>
@@ -585,7 +594,8 @@ agent = create_penshot_agent(config=config)
 </tbody>
 </table>
 
-<h2>下一步</h2>
+## 下一步
+
 <p>需要 HTTP 服务或 MCP 入口时，安装后可直接启动；也可以用容器运行：</p>
 
 ```bash

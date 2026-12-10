@@ -9,7 +9,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 
 <blockquote>站点文档正文以 v0.4.9 源码为基线整理。0.4.6–0.4.9 均为兼容性修复或安全加固：契约 schema 保持 <code>0.4.4</code>，SDK、REST 与 MCP 调用方式不变。0.4.9 起许可证由 MIT 迁移为 Apache-2.0。</blockquote>
 
-<h2>版本速览</h2>
+## 版本速览
+
 <table>
 <thead>
 <tr><th style="text-align:left">版本</th><th style="text-align:left">日期</th><th style="text-align:left">类型</th><th style="text-align:left">重点</th><th style="text-align:left">兼容性</th></tr>
@@ -28,16 +29,19 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h2>v0.4.9 · 2026-11-26</h2>
+## v0.4.9 · 2026-11-26
+
 <p>以三个真实剧本的运行日志为样本，收口分镜链路在运镜、道具、角色、地点、审计与路由环节的误报和误阻断；同时把许可证迁移为 Apache-2.0。功能性改动集中在分镜、连续性、提示词转换、模型路由与工作流决策。</p>
 
-<h3>运镜检测与时长</h3>
+### 运镜检测与时长
+
 <ul>
 <li>英文运镜关键词改为按单词边界匹配：<code>pan</code> 不再命中 <code>apartment</code>、<code>pants</code>、<code>panic</code>，<code>tilt</code> 不再命中 <code>head tilted</code> 等人物姿态；补齐 <code>pans</code>、<code>panning</code>、<code>zooms</code>、<code>orbits</code> 等动词变形。</li>
 <li>修正错误的 <code>camera.motion</code> 经运动探测污染分镜时长估算的问题（运动与静态基准不同）；模型适配器的同类探测一并修复，并消除由此产生的“运镜关键词冲突”伪告警。</li>
 </ul>
 
-<h3>道具、动作与角色连续性</h3>
+### 道具、动作与角色连续性
+
 <ul>
 <li>道具持有状态改为显式释放模型：放下、放在、递给、交给、扔、丢、摔、碰倒、打翻、脱下、摘下等动作后清空持有状态，释放对象不匹配时清空当前持有道具。</li>
 <li>台词元素中提到的道具视为话题，不再计入角色持有状态；结构化 <code>prop_object</code> 需在元素原文中出现才采信，未命中时回退到持握动词文本提取。</li>
@@ -45,31 +49,36 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>画外音或仅声音角色（如电话另一端）按台词元素的镜头归属计入覆盖，不再误报 <code>character_not_in_shots</code>。</li>
 </ul>
 
-<h3>地点重写与场景锚定</h3>
+### 地点重写与场景锚定
+
 <ul>
 <li>补充“咖啡店 / 咖啡厅 / 街角”地点词表：计划地点写“城市街角咖啡店外长椅旁”时，提示词中的 <code>cafe</code>、<code>coffee shop</code>、<code>street</code>、<code>street corner</code> 视为同一地点，不再被当作非计划地点阻断。</li>
 <li>检测前屏蔽 <code>library card</code> 等非地点固定搭配；按命中区间抑制被更长地点词覆盖的短词，改写成功后不再残留冲突。</li>
 <li>分镜阶段保留片段连续性注释并补充场景 ID，修复地点重写的场景定位。</li>
 </ul>
 
-<h3>审计、路由与文字判定</h3>
+### 审计、路由与文字判定
+
 <ul>
 <li>与连续性检查同口径：待修复的中度问题全部落在 <code>requires_manual_fix</code>（无自动策略）时记录告警并继续执行，不再反复修复直至审计循环超限、转入人工干预并最终超时失败。</li>
 <li>模型支持检查改用能力注册表（<code>get_capability</code> / <code>parse_model_name</code>），修复访问不存在的 <code>ShotConfig.supported_models</code> 导致的 <code>AttributeError</code>；<code>kling_3</code>、<code>runway_gen4</code> 等已注册模型不再被误判为不支持。</li>
 <li><code>critical_text</code> 判定收紧：裸“招牌 / 标牌”不再构成可读文字要求，需出现“文字 / 字样 / 写着 / 店名”等明确表述；“咖啡店招牌模糊可见”这类氛围招牌不再误报首帧缺少文字证据。</li>
 </ul>
 
-<h3>许可证与升级</h3>
+### 许可证与升级
+
 <ul>
 <li>项目许可证由 MIT 迁移为 Apache-2.0，统一 SPDX 头注释并新增 <code>NOTICE</code>，<code>LICENSE</code> 同步替换；下游再分发需保留 <code>LICENSE</code> 与 <code>NOTICE</code>。</li>
 <li>无破坏性 API 变更，契约 schema、SDK 调用方式与配置项保持兼容。</li>
 <li>行为变化均为减少误报：片段 <code>camera.motion</code> 可能由误判的 <code>pan</code> / <code>tilt</code> 回归 <code>static</code> 或真实运镜，分镜时长估算随之变化；氛围招牌片段不再以 <code>critical_text</code> 理由路由；无自动策略的中度问题不再阻塞流程，改在输出 <code>warnings</code> 中携带人工处理项。</li>
 </ul>
 
-<h2>v0.4.8 · 2026-11-21</h2>
+## v0.4.8 · 2026-11-21
+
 <p>连续性、记忆、报告与检查点的一致性收口。无破坏性改动，无需数据迁移；配置项与 SDK 调用方式保持不变。</p>
 
-<h3>连续性与审计</h3>
+### 连续性与审计
+
 <ul>
 <li>连续性问题均不可自动修复时记录 <code>unfixable_skipped</code> 轮次；<code>final_status</code> 由 <code>not_checked</code> 修正为 <code>continued_with_issues</code>，不再与“检查已执行且流程继续”的事实矛盾。</li>
 <li>外观连续性状态子句不再混入服装锚点，避免同一角色因动作或情绪被误报为外观变化。</li>
@@ -77,14 +86,16 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>审计模型支持校验对齐能力注册表；历史阶段统计缺少完整度时不再误判为 <code>poor</code>；修复后重算阶段问题，避免空转循环；声明 <code>last_audit_result</code> 状态字段，修复检查点恢复时字段缺失导致的审计状态不一致。</li>
 </ul>
 
-<h3>记忆与提示词</h3>
+### 记忆与提示词
+
 <ul>
 <li>三层记忆统一 <code>BaseMemoryLayer</code>，统一按 key 存取、清理与统计骨架；修复读取链路与工作流键一致性。</li>
 <li>中期摘要读写统一使用 <code>medium_summary.json</code>，重启后可回读；长期记忆新增保留上限 <code>long_term_max_documents</code>（默认 500），写入后自动清理最旧记录。</li>
 <li>片段固定 <code>seed</code>：显式配置优先，否则按剧本内容派生稳定值；音频链每轮重置，新增剧本语言推断与音频提示词归一，支持跨剧本模板迁移。</li>
 </ul>
 
-<h3>检查点与报告</h3>
+### 检查点与报告
+
 <ul>
 <li>同一任务使用稳定 <code>thread_id</code>（<code>{script_id}_{task_id}</code>），任务启动时检测未完成的最近快照并以 <code>None</code> 续跑；任务收尾按 <code>max_checkpoints_per_script</code> 清理旧检查点，应用关闭时释放检查点连接。</li>
 <li><code>quality_report.json</code> 新增 <code>post_repair_score</code>、<code>repair_status</code>、<code>repair_issue_count</code>、<code>repair_action_count</code>；修复后复检分数不再只存在于审计明细中。</li>
@@ -92,17 +103,20 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li><code>continuity_report.json</code> 的 <code>final_status</code> 新增取值 <code>continued_with_issues</code>；依赖旧枚举值的下游请按未知值兜底处理。</li>
 </ul>
 
-<h2>v0.4.7 · 2026-11-20</h2>
+## v0.4.7 · 2026-11-20
+
 <p>场景权威、契约修复回路与 P0~P2 质量收口。契约 schema 保持 <code>0.4.4</code>，新增元数据均为可选。</p>
 
-<h3>场景与首帧</h3>
+### 场景与首帧
+
 <ul>
 <li>片段所属场景已登记首帧资产时，以计划场景作为唯一权威，不再退化为文生视频；计划场景与首帧资产不一致计入契约违规，参与质量审查与修复。</li>
 <li>按计划地点重写提示词；地点冲突直接阻断片段，告警中给出计划地点与期望首帧资产。地点解析改为 <code>scene_id</code> → <code>continuity_notes</code> 场景 → 剧本唯一地点名，歧义时跳过而非猜错。</li>
 <li>景别表述统一归一、收紧景别探测，保留 POV 等主观视角；每轮只输出一条改写汇总。</li>
 </ul>
 
-<h3>契约与修复回路</h3>
+### 契约与修复回路
+
 <ul>
 <li>修复参数改用确定性问题码并按真实动作结算，避免“假修复”与空转重试；修复状态按优先级保留，已收敛项、降级项与人工项不再重复计入 <code>requires_manual_fix</code>。</li>
 <li><code>unknown_character</code> 区分剧本真实角色与生成幻觉：真实角色补登记契约后即收敛，只对幻觉角色派发修复；复合主角色（如“李明、张晨”）按角色粒度校验与修复。</li>
@@ -110,7 +124,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>审计节点与修复后复检只采信最终产物快照，已收敛的历史违规不再重复扣分。</li>
 </ul>
 
-<h3>审计与可观测性</h3>
+### 审计与可观测性
+
 <ul>
 <li>审计状态、分数与结论统一按检查通过率计算，结论列出未通过的检查项。</li>
 <li>测试运行不再写入 <code>logs/penshot_&lt;date&gt;.log</code>；<code>PENSHOT_LOG_TO_FILE=0</code> 关闭文件日志，<code>PENSHOT_LOG_FILE</code> 指定日志路径。</li>
@@ -118,7 +133,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>计划模式下资产 pending 日志由 WARNING 降为 INFO，并输出实际待生成数量；运镜冲突词表与同族判定对齐，减少同义运镜被误判。</li>
 </ul>
 
-<h2>v0.4.6 · 2026-11-17</h2>
+## v0.4.6 · 2026-11-17
+
 <p>REST 与配置侧安全加固，对外行为保持兼容。</p>
 
 <ul>
@@ -129,10 +145,12 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>兼容性：请求中覆盖 <code>checkpoint_dir</code> 或 <code>postgres_uri</code> 会被重置 / 剔除；其余字段与调用方式不变。</li>
 </ul>
 
-<h2>v0.4.5 · 2026-11-14</h2>
+## v0.4.5 · 2026-11-14
+
 <p>分镜缺陷修复与资产链收口。无破坏性 API 变更，SDK 调用方式保持不变。</p>
 
-<h3>分镜生成</h3>
+### 分镜生成
+
 <ul>
 <li>片段时长改为按动作节点确定性推算，并输出片段总时长报告；只有与镜头计划实质偏离时才告警。</li>
 <li>新增同镜头重复片段的检测、合并与超长重切，重编号后片段引用保持一致。</li>
@@ -140,14 +158,16 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>新增剧本语言推断与音频提示词归一，输出 <code>dialogue_language</code>。</li>
 </ul>
 
-<h3>资产与风格一致性</h3>
+### 资产与风格一致性
+
 <ul>
 <li>风格锚定证据扩展到环境音与打光；无信号时回退到 mood / lighting / palette，并写入 provenance。</li>
 <li>服装材质词表扩展，剧本中给出的材质优先回填；资产声明与回填形成闭环，缺失项可见、可补。</li>
 <li>服装关键字段缺失的资产要求降级为剪影或背影，不再阻断片段。</li>
 </ul>
 
-<h3>质量门禁与 P0 修复</h3>
+### 质量门禁与 P0 修复
+
 <ul>
 <li>场景锚定不匹配时自动替换或阻断片段，路由重建时保留阻断状态。</li>
 <li>修复环节零动作必须报错并标记，检测分数与修复分数分列。</li>
@@ -155,16 +175,19 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>质量审查采信契约校验结果；<code>critical_text</code> 只按可读文字判定；景别以镜头计划为准并保留 POV；楼道/走廊同义归一。</li>
 </ul>
 
-<h3>升级与兼容</h3>
+### 升级与兼容
+
 <ul>
 <li>新增的 <code>degraded_assets</code>、<code>dialogue_language</code>、<code>quality_gate</code> 标记等字段均为可选，旧产物仍可解析。</li>
 <li>无需执行数据迁移；如需使用新的质量标记，升级后重新运行任务即可。</li>
 </ul>
 
-<h2>v0.4.4 · 2026-11-11</h2>
+## v0.4.4 · 2026-11-11
+
 <p>连续性闭环与首帧语义加固，是本阶段行为变化最集中的版本。</p>
 
-<h3>连续性与修复回路</h3>
+### 连续性与修复回路
+
 <ul>
 <li>跨场景切换改为确定性插入过渡镜头，修复 <code>scene_jump</code> 重试仍反复重跑分镜、问题无法消解的问题。</li>
 <li>外观连续性单轮比较改为主体服装集合，配饰与鞋履增删不再被误报为“外观变化”。</li>
@@ -172,14 +195,16 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>风格维度按题材/氛围补齐六维前缀，互斥打光只保留一个家族，题材别名归一化并输出溯源。</li>
 </ul>
 
-<h3>首帧与资产引用</h3>
+### 首帧与资产引用
+
 <ul>
 <li>角色三视图与道具静帧不再作为首帧，<code>asset_ref</code> 只代表片段首帧；回填 <code>usage.fragments</code> 并与路由引用保持一致。</li>
 <li>场景已登记场景资产时，图生视频路由不再退化为文生视频；无主角色的片段同样以场景首帧走两段式生成。</li>
 <li>修复旧产物首帧提示词拼出“of 无”的残句；非角色占位名归一为空。</li>
 </ul>
 
-<h3>提示词、模板与质量规则</h3>
+### 提示词、模板与质量规则
+
 <ul>
 <li>修复模板索引加载以旧文件名判空导致零命中、单文档索引覆盖既有索引的问题；新增结构化检索诊断与只读召回快照。</li>
 <li>模板入库统一质量审查与记忆层的策略，写入 <code>source</code> / <code>audit_status</code>，旧缺陷模板默认排除在召回之外。</li>
@@ -187,7 +212,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>景别一致性以最终提示词为准，保留来源景别与原始值溯源。</li>
 </ul>
 
-<h3>升级与迁移</h3>
+### 升级与迁移
+
 <ul>
 <li><code>CONTRACT_SCHEMA_VERSION</code> 提升至 <code>0.4.4</code>，与 <code>asset_plan</code>、<code>asset_manifest</code> 和路由契约保持一致；新增字段均为可选。该契约版本沿用至 0.4.9。</li>
 <li>0.4.3 已入库的缺陷模板需执行一次迁移：<code>python scripts/migrate_prompt_templates_044.py</code> 默认 dry-run，确认后加 <code>--apply</code> 写入；<code>--script-id</code> 可限定单剧本。</li>
@@ -196,7 +222,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>下游若把 <code>asset_ref</code> 当作角色三视图或道具图使用，需要改为读取片段首帧引用，否则会拿到空值或场景首帧。</li>
 </ul>
 
-<h2>v0.4.3 · 2026-11-09</h2>
+## v0.4.3 · 2026-11-09
+
 <p>新增模型路由与结构化相机控制，提示词生成与目标模型决策解耦。</p>
 
 <ul>
@@ -207,7 +234,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>修复 <code>time_gap</code> 反复重试与连续性节点崩溃。</li>
 </ul>
 
-<h2>v0.4.2 · 2026-11-06</h2>
+## v0.4.2 · 2026-11-06
+
 <p>引入声明式资产计划与下游交接，PenShot 默认不调用任何文生图接口。</p>
 
 <ul>
@@ -218,7 +246,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>资产状态包含 <code>pending</code>、<code>generated</code>、<code>failed</code>、<code>skipped</code>；清单只覆盖已有资产，不新增或删除资产规格。</li>
 </ul>
 
-<h2>v0.4.1 · 2026-11-05</h2>
+## v0.4.1 · 2026-11-05
+
 <p>连续性前置约束收尾与报告加固。</p>
 
 <ul>
@@ -227,7 +256,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>修复连续性报告异步落盘无法等待的问题。</li>
 </ul>
 
-<h2>v0.4.0 · 2026-11-03</h2>
+## v0.4.0 · 2026-11-03
+
 <p>新增目标模型适配层并接入主链路。</p>
 
 <ul>
@@ -235,7 +265,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>模型适配与提示词生成分离，后续版本在此基础上增加按片段自动选型。</li>
 </ul>
 
-<h2>0.3.x 系列</h2>
+## 0.3.x 系列
+
 <table>
 <thead>
 <tr><th style="text-align:left">版本</th><th style="text-align:left">日期</th><th style="text-align:left">主要变更</th></tr>
@@ -257,7 +288,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h2>0.2.x 系列</h2>
+## 0.2.x 系列
+
 <table>
 <thead>
 <tr><th style="text-align:left">版本</th><th style="text-align:left">日期</th><th style="text-align:left">主要变更</th></tr>
@@ -271,7 +303,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h2>0.1.x 系列</h2>
+## 0.1.x 系列
+
 <table>
 <thead>
 <tr><th style="text-align:left">版本</th><th style="text-align:left">日期</th><th style="text-align:left">主要变更</th></tr>
@@ -283,7 +316,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h2>升级与兼容</h2>
+## 升级与兼容
+
 <p>升级前先固定版本号并保留一次可回放的旧产物；涉及契约变化时，按下表处理。</p>
 
 <table>
@@ -304,7 +338,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h3>契约与文档对应关系</h3>
+### 契约与文档对应关系
+
 <table>
 <thead>
 <tr><th style="text-align:left">契约 / 字段</th><th style="text-align:left">起始版本</th><th style="text-align:left">说明</th></tr>
@@ -321,7 +356,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 </tbody>
 </table>
 
-<h2>版本号与文档策略</h2>
+## 版本号与文档策略
+
 <ul>
 <li>0.x 阶段：次版本号用于向下兼容的功能新增，修订号用于兼容修复；尚未承诺 1.0 级别的 API 稳定性。</li>
 <li>破坏性变更、默认行为变化与数据迁移会同时出现在本页与对应 Release Notes 中，升级前应逐条核对。</li>
@@ -330,7 +366,8 @@ keywords: ["PenShot 更新日志","CHANGELOG","版本发布","升级指南","语
 <li>安装包以 <a href="https://pypi.org/project/penshot/" target="_blank" rel="noopener">PyPI</a> 为准，容器镜像以 <a href="https://hub.docker.com/r/neotems/penshot" target="_blank" rel="noopener">Docker Hub</a> 为准。</li>
 </ul>
 
-<h2>相关链接</h2>
+## 相关链接
+
 <ul>
 <li><a href="https://github.com/neopen/story-shot-agent/releases" target="_blank" rel="noopener">GitHub Releases</a>：每个版本的构建产物与发布说明。</li>
 <li><a href="https://github.com/neopen/story-shot-agent/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>：仓库内的变更记录原文。</li>

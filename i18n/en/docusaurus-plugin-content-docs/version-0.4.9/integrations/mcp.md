@@ -7,7 +7,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>MCP (Model Context Protocol) is an open protocol for connecting large-model clients with external tools. PenShot provides both stdio and HTTP MCP services that expose screenplay-to-storyboard capabilities as seven tools; clients call them in the order "submit task, poll status, get result".</p>
 
-<h2>Architecture</h2>
+## Architecture
+
 <p>Both services share the <code>PenshotFunction</code> and task pool implementation, and the seven tools have identical names and purposes; parameter descriptions and some returned fields differ, as detailed in the transport sections. The stdio service runs a hand-written JSON-RPC loop in <code>mcp_server.py</code>, while the HTTP service exposes <code>/tools/*</code> routes on FastAPI in <code>mcp_http_server.py</code>.</p>
 
 <div class="mermaid">flowchart LR
@@ -45,7 +46,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>In stdio mode each client launches its own Python process, so the task pool, concurrency counters and results exist only inside that process; the process ends when the client exits, and unfinished tasks disappear with it. HTTP mode maintains a global agent inside one process, and multiple clients share the same task pool. In memory mode tasks live as long as the process; with Redis enabled they are kept for 24 hours by default, after which queries return <code>not_found</code>. When you need recovery across restarts or cross-process sharing, configure Redis and switch to the REST service.</p>
 
-<h2>The seven tools</h2>
+## The seven tools
+
 <table>
 <thead>
 <tr><th>Tool</th><th>Parameters</th><th>Returns</th></tr>
@@ -64,7 +66,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 <p><code>language</code> is resolved differently under the two transports: stdio treats only the literal <code>zh</code> as Chinese and handles every other value (including <code>中文</code> and <code>cn</code>) as English; HTTP uses <code>ShotLanguage.from_string</code>, accepts <code>zh</code>, <code>中文</code>, <code>en</code> and <code>英文</code> case-insensitively, and falls back to Chinese for unrecognized values. Do not rely on the same language string when reusing code across transports.</p>
 <p>The <code>total</code> from <code>list_tasks</code> is the number of entries returned in this call, not the total number of tasks. The stdio version only reads <code>limit</code>, so passing <code>status_filter</code> has no effect; only the HTTP version offers filtering.</p>
 
-<h2>Call examples</h2>
+## Call examples
+
 <p>Async submission only needs the script and the language; the returned <code>task_id</code> is used for later queries. The stdio response text is stringified JSON and must be parsed once more:</p>
 
 ```json
@@ -114,7 +117,7 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 <p><code>data.instructions</code> usually contains project information and a fragment array, plus <code>route_plan</code>, <code>asset_plan</code> and <code>asset_manifest</code>; the top level of <code>data</code> also provides <code>audit_report</code>, <code>asset_generation</code> and <code>metadata.quality_gate</code>. When you need stable fields, treat the SDK's <code>PenshotResult.data</code> as authoritative and do not treat display copy as a contract.</p>
 <p>When you need a fixed character appearance, first read <code>asset_plan</code> to generate assets, then resubmit with <code>asset_manifest</code>. The stdio tool supports that parameter while the HTTP tool does not; for the full structure see the asset fill-back section of the <a href="/docs/integrations/integration">Integration Guide</a>.</p>
 
-<h2>Task lifecycle</h2>
+## Task lifecycle
 
 <div class="mermaid">flowchart LR
     A["breakdown_script"] --&gt; B["task_id"]
@@ -126,7 +129,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>The task-level terminal states are <code>success</code>, <code>failed</code> and <code>cancelled</code>; <code>completed</code> only appears as a stage status inside <code>stages_progress</code> and must not be used to decide that a task has finished. <code>not_found</code> means the task number does not exist, which commonly happens after a process restart, when storage is not shared across processes, or when the default 24-hour retention in Redis mode has expired. Successful results sit in <code>data.instructions</code>; on failure read <code>error</code>. <code>data</code> may be empty, so do not rely on <code>success</code> alone. A synchronous call that times out returns <code>status=timeout</code>, but the background task is not terminated, so you can keep polling with <code>task_id</code>. A polling interval of 1 to 3 seconds is recommended; polling more densely only adds busy-waiting.</p>
 
-<h2>stdio transport</h2>
+## stdio transport
+
 <p>stdio is the standard integration method for desktop clients: the client starts a child process, writes JSON-RPC line by line to stdin and reads responses line by line from stdout. All logs go to stderr and stdout may only contain JSON; any stray print breaks the protocol stream.</p>
 
 ```bash
@@ -150,7 +154,8 @@ python -m penshot.mcp_server --max-concurrent 5 --queue-size 500
 <p>The service implements only these three methods. Notifications such as <code>notifications/initialized</code> and all other methods return <code>-32601</code>; resources, prompts and subscription capabilities are not available. The parameters of <code>breakdown_script</code> can be discovered from the protocol layer, but the parameter schemas of the other six tools are empty, so clients must agree on parameter names themselves or switch to the HTTP version for debugging.</p>
 <p>The protocol is framed line by line: one JSON object per line, the request <code>id</code> is echoed back unchanged, and clients match responses by <code>id</code>. The service does not force <code>initialize</code> to run first; sending <code>tools/call</code> directly also works, although standard clients still perform the handshake first. When stdin closes the loop exits and the process ends; for a long-running setup, the client or a process manager must handle restarts.</p>
 
-<h2>HTTP transport</h2>
+## HTTP transport
+
 <p>The HTTP service is meant for local debugging and listens on <code>127.0.0.1:8000</code>, the same default port as the REST service, so do not start both at once. It is not the MCP-standard SSE or Streamable HTTP transport but a FastAPI REST wrapper, so MCP protocol clients cannot connect to it directly; only plain HTTP requests work.</p>
 
 ```bash
@@ -192,7 +197,8 @@ curl -s -X POST http://127.0.0.1:8000/tools/breakdown_script \
     C --&gt; E["Empty parameter schemas&lt;br/&gt;three JSON-RPC methods"]
     D --&gt; F["Parameter description mapping&lt;br/&gt;FastAPI /tools/*"]</div>
 
-<h2>Service configuration</h2>
+## Service configuration
+
 <p>Both services create a <code>PenshotFunction</code> at startup. For stdio, <code>--max-concurrent</code> and <code>--queue-size</code> control concurrency and queueing, defaulting to 10 and 1000; HTTP uses the defaults of <code>create_penshot_agent()</code>. Model configuration is read from environment variables or <code>.env</code>, and at least the two groups of keys for the LLM and the embedding model are required.</p>
 
 ```ini
@@ -209,7 +215,8 @@ PENSHOT_EMBED__DEFAULT__DIMENSIONS=1536
 <p>Multi-process deployments need Redis to share task state, otherwise a task created in one process returns <code>not_found</code> in another; a single process can omit it. When the queue is full, submissions are rejected and tasks may stay in <code>pending</code> with the error written only to the logs; monitor <code>queue_usage_percent</code>, or increase <code>--queue-size</code> and restart.</p>
 <p>Configuration is merged from system environment variables and <code>.env</code>, and <code>.env</code> is looked up in the current working directory, parent directories and the user configuration directory. Fields such as model provider, timeouts and retries can all be overridden through <code>PENSHOT_LLM__DEFAULT__*</code> and <code>PENSHOT_EMBED__DEFAULT__*</code>. Redis can be configured with just <code>PENSHOT_REDIS_URL</code>, or split into <code>PENSHOT_REDIS_HOST</code>, <code>PENSHOT_REDIS_PORT</code> and <code>PENSHOT_REDIS_DB</code>.</p>
 
-<h2>Client configuration</h2>
+## Client configuration
+
 <p>The Claude Desktop configuration file is at <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> on macOS or <code>%APPDATA%\Claude\claude_desktop_config.json</code> on Windows; Cursor uses <code>~/.cursor/mcp.json</code> or a project-level <code>.cursor/mcp.json</code>. Both use the <code>mcpServers</code> structure.</p>
 
 ```json
@@ -242,7 +249,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | python -m pe
 
 <p>A response with <code>protocolVersion</code> set to <code>0.1.0</code> and <code>serverInfo.name</code> set to <code>penshot-mcp-server</code> means the process and its dependencies are healthy.</p>
 
-<h2>Errors and troubleshooting</h2>
+## Errors and troubleshooting
 
 <div class="mermaid">flowchart LR
     A["Read one input line"] --&gt; B{"JSON parsable?"}
@@ -281,10 +288,12 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | python -m pe
 </tbody>
 </table>
 
-<h2>Security and deployment boundaries</h2>
+## Security and deployment boundaries
+
 <p>The stdio service runs with the permissions of the user who starts it and can read that user's environment variables and files, so only trusted clients should be connected. The HTTP service provides no authentication, TLS or rate limiting, and CORS allows all origins by default; it is only suitable for local debugging bound to <code>127.0.0.1</code>. For remote access, put it behind a reverse proxy and add identity verification.</p>
 <p>With the default configuration both services keep tasks and results inside the process, and they are lost when the process exits; with Redis enabled task state is shared across processes, but it still does not archive results. If production requires auditing, retries or result archiving, implement them at the REST layer rather than relying on the MCP service.</p>
 
-<h2>Further reading</h2>
+## Further reading
+
 <p>The official image starts the REST service by default; to run the stdio MCP inside a container, override the entry point: <code>docker run --rm -i --env-file .env --entrypoint python neotems/penshot:latest -m penshot.mcp_server</code>. For ports, data volumes and Compose configuration, see <a href="/docs/getting-started/docker">Docker Deployment</a>.</p>
 <p>For the full SDK and REST parameters see the <a href="/docs/integrations/integration">Integration Guide</a>; for the server-side task pool and state machine see the <a href="/docs/core-design/dev-guide">Developer Guide</a> and <a href="/docs/core-design/architecture">Technical Architecture</a>; for implementation and sample code see the <a href="https://github.com/neopen/story-shot-agent">GitHub repository</a>.</p>

@@ -7,7 +7,8 @@ keywords: ["PenShot 集成","Python SDK","REST API","MCP","A2A","LangGraph","接
 
 <p>PenShot 对外提供 Python SDK、REST API 与 MCP Server 三条官方接入路径，仓库 <code>examples</code> 目录另含 LangGraph 与 A2A 封装示例。环境准备与第一个任务见 <a href="/docs/getting-started/quick-start">快速开始</a>。</p>
 
-<h2>接入路径</h2>
+## 接入路径
+
 <table>
 <thead>
 <tr><th>路径</th><th>适用场景</th><th>入口</th></tr>
@@ -34,7 +35,7 @@ keywords: ["PenShot 集成","Python SDK","REST API","MCP","A2A","LangGraph","接
 <p>SDK、REST 与 MCP 最终都进入同一套任务模型，差异在协议适配层。Docker 运行的是同一 REST 应用，只是把进程与依赖封装进容器。REST 与 MCP 不需要额外编写业务逻辑；需要自定义鉴权、计费或路由时，再用 SDK 嵌入自有服务。容器启动、Redis 与持久化配置见 <a href="/docs/getting-started/docker">Docker 部署</a>。</p>
 <p>内置 REST 的中间件只覆盖 CORS、请求上下文与处理耗时响应头（<code>X-Process-Time</code>），不提供鉴权、限流与 TLS。面向公网部署时应在网关或反向代理层补充这些能力；SDK 与 MCP 的权限边界由宿主进程决定。</p>
 
-<h2>安装与配置</h2>
+## 安装与配置
 
 ```bash
 pip install penshot
@@ -60,8 +61,10 @@ pip install "penshot[docker]"
 </table>
 <p>变量层级用双下划线表示，<code>DEFAULT</code> 与 <code>FALLBACK</code> 是两个模型 profile。完整键位、厂商示例与 <code>${ENV_VAR}</code> 引用方式见快速开始的配置章节。</p>
 
-<h2>Python SDK</h2>
-<h3>构造与实例</h3>
+## Python SDK
+
+### 构造与实例
+
 <table>
 <thead>
 <tr><th>参数</th><th>类型</th><th>默认值</th><th>说明</th></tr>
@@ -75,7 +78,8 @@ pip install "penshot[docker]"
 </table>
 <p><code>create_penshot_agent(config=None, language=ZH, max_concurrent=10, queue_size=1000)</code> 是等价便利函数。实例创建后会启动后台事件循环线程，进程退出前应调用 <code>shutdown()</code>。</p>
 
-<h3>13 个公开方法</h3>
+### 13 个公开方法
+
 <table>
 <thead>
 <tr><th>方法</th><th>关键参数与默认值</th><th>返回</th></tr>
@@ -98,7 +102,7 @@ pip install "penshot[docker]"
 </table>
 <p><code>script_id</code> 是调用方自定义的关联 ID，同属一个剧本的多次请求可传相同值；真实 <code>task_id</code> 由提交方法返回。优先级取自 <code>TaskPriority</code>：<code>LOW=1</code>、<code>NORMAL=2</code>、<code>HIGH=3</code>、<code>CRITICAL=4</code>。</p>
 
-<h3>同步与异步</h3>
+### 同步与异步
 
 ```python
 from penshot import ShotLanguage
@@ -125,7 +129,8 @@ finally:
 </tbody>
 </table>
 
-<h3>结果对象</h3>
+### 结果对象
+
 <table>
 <thead>
 <tr><th>字段</th><th>类型</th><th>说明</th></tr>
@@ -157,7 +162,8 @@ finally:
 </table>
 <p><code>fragments</code> 中每个片段包含 <code>fragment_id</code>、<code>prompt</code>、<code>negative_prompt</code>、<code>duration</code>、<code>model</code>、<code>style</code> 与音频对象。<code>route_plan</code> 在路由开启时为对象，失败或关闭时可能为 <code>null</code>；<code>blocked_fragments</code> 列出未通过质量门、需下游处理的片段。<code>data</code> 只在成功结果中包含业务内容，读取前先判断 <code>success</code>，并对 <code>instructions</code>、<code>fragments</code> 做空值保护。</p>
 
-<h3>资产回填 asset_manifest</h3>
+### 资产回填 asset_manifest
+
 <p>工作流默认只输出声明式 <code>asset_plan</code>，不调用任何生图接口。下游完成角色、道具、场景资产生成后，把 <code>asset_manifest</code> 回传，流程就会用真实资产引用替换占位符，并跳过重复生成。</p>
 <table>
 <thead>
@@ -195,7 +201,8 @@ result = agent.wait_for_result(task_id, timeout=600.0)
 </ul>
 <p>完整字段、直接消费与回填两种模式、失败降级规则见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>；首帧引用与图生视频调用见<a href="/docs/advanced/first-frame">首帧与图生视频</a>。</p>
 
-<h3>任务状态</h3>
+### 任务状态
+
 <table>
 <thead>
 <tr><th>状态</th><th>值</th><th>含义</th></tr>
@@ -214,7 +221,8 @@ result = agent.wait_for_result(task_id, timeout=600.0)
 <p>成功终态是 <code>SUCCESS</code>，不存在 <code>COMPLETED</code>。轮询应以 <code>success</code>、<code>failed</code>、<code>cancelled</code> 结束，并对 <code>not_found</code> 停止重试。<code>TaskStatus</code> 是字符串枚举，<code>TaskStatus.SUCCESS == &quot;success&quot;</code> 成立，但比较时建议统一取 <code>.value</code> 或直接与枚举成员比较。</p>
 <p><code>get_task_status()</code> 返回的 <code>progress</code> 按阶段权重累加：解析 0–15、拆分 15–30、分段 30–50、转换 50–70、审查 70–85、连续性 85–95、输出 95–100。资产生成与模型路由未单列任务阶段，其耗时并入相邻阶段。<code>stages_progress</code> 以阶段名为键，包含阶段级 <code>progress</code> 与 <code>status</code>；阶段级 <code>completed</code> 只表示该阶段结束，与任务状态枚举无关。</p>
 
-<h2>REST API</h2>
+## REST API
+
 <p>内置 REST 服务由 FastAPI 实现，路由前缀固定为 <code>/api/v1</code>。启动后可直接访问 <code>/docs</code> 查看交互文档，无需另写包装层。</p>
 
 ```bash
@@ -224,7 +232,8 @@ story-shot-agent serve-rest --host 0.0.0.0 --port 8000
 python -m penshot.http_server --port 8000
 ```
 
-<h3>17 个端点</h3>
+### 17 个端点
+
 <table>
 <thead>
 <tr><th>类别</th><th>方法</th><th>路径</th><th>说明</th></tr>
@@ -250,7 +259,8 @@ python -m penshot.http_server --port 8000
 </tbody>
 </table>
 
-<h3>请求模型</h3>
+### 请求模型
+
 <table>
 <thead>
 <tr><th>端点</th><th>字段</th><th>说明</th></tr>
@@ -286,7 +296,8 @@ curl http://localhost:8000/api/v1/result/TSK2026xxxx
 
 <p>提交响应的 <code>success=true</code> 只表示任务已进入队列，不代表分镜生成成功；最终状态以查询接口的 <code>status</code> 为准。<code>/tasks</code> 当前只返回分页骨架，任务明细应通过 <code>/status/{task_id}</code> 或 <code>/pending-tasks</code> 获取。<code>/result/{task_id}</code> 在任务未结束时仍返回 200，<code>message</code> 会提示当前状态。结果中的 <code>data</code> 与 SDK 的 <code>PenshotResult.data</code> 同构。</p>
 
-<h3>错误响应</h3>
+### 错误响应
+
 <table>
 <thead>
 <tr><th>HTTP 状态</th><th>触发条件</th><th>响应要点</th></tr>
@@ -319,11 +330,13 @@ curl http://localhost:8000/api/v1/result/TSK2026xxxx
 </tbody>
 </table>
 
-<h2>MCP Server</h2>
+## MCP Server
+
 <p>MCP Server 把 SDK 封装为 7 个工具：提交、查询状态、获取结果、取消、列表、队列状态与统计。支持 stdio 与 HTTP 两种传输，供 Claude Desktop、Cursor 等客户端调用。启动参数、工具契约、JSON-RPC 交互与客户端配置见 <a href="/docs/integrations/mcp">MCP 服务</a>。</p>
 <p>REST 与 MCP 是并列的协议入口，不需要同时启用。已经通过 HTTP 暴露服务时，MCP 只增加面向 LLM 客户端的工具描述，不改变任务执行链路。</p>
 
-<h2>LangGraph 与 A2A</h2>
+## LangGraph 与 A2A
+
 <p><code>examples/workflow/01_langgraph_integration.py</code> 与 <code>examples/integrations/a2a_integration.py</code> 属于示例层代码，不是产品内置能力，也不随 SDK 契约提供兼容承诺。资产回填的完整示例见 <code>examples/sdk/08_asset_handoff.py</code>。</p>
 <p>LangGraph 示例把调用拆成提交节点与等待节点：提交节点是同步函数，直接取得 <code>task_id</code>；等待节点使用 <code>await wait_for_result_async()</code>。轮询模式会设置 60 次上限，避免无密钥或上游卡死时无限循环。</p>
 
@@ -339,7 +352,8 @@ async def wait_node(state):
 
 <p>A2A 示例演示的是封装方式，不是 A2A 协议实现。它把 A2A 层任务 ID 作为 <code>script_id</code> 传入，后端返回的 <code>task_id</code> 单独保存用于轮询，从而避免两套 ID 混用。示例还包含 <code>round_robin</code> 与 <code>least_loaded</code> 两种分发策略，可按需改造。</p>
 
-<h2>ShotConfig 配置</h2>
+## ShotConfig 配置
+
 <p><code>ShotConfig</code> 承载流程参数，不承载模型连接信息。LLM 与嵌入模型的地址、密钥、模型名通过 <code>PENSHOT_LLM__*</code> 与 <code>PENSHOT_EMBED__*</code> 注入，位于继承自 <code>AIConfig</code> 的嵌套 <code>llm</code>、<code>embed</code> 对象中。</p>
 <table>
 <thead>
@@ -364,7 +378,8 @@ async def wait_node(state):
 <p><code>AIConfig</code> 还提供 <code>cinematic_knowledge</code>、<code>pacing_principles</code> 两个默认开启的影视知识开关，以及默认关闭的 <code>enable_llm_cache</code>（缓存 TTL 300 秒）。构造时会校验时长与长度区间，<code>max</code> 不大于 <code>min</code> 会直接抛出 <code>ValueError</code>。</p>
 <p>部署时按 LLM 供应商的速率限制设置 <code>max_concurrent</code> 与 <code>queue_size</code>，运行中可用 <code>set_max_concurrent()</code> 调整；同步等待值应小于输入 <code>timeout</code>。多 worker 或容器多副本必须配置 Redis，否则任务记录只存在于单个进程。检查点当前为写入型留痕，不提供按检查点断点续跑，详见<a href="/docs/core-design/checkpoint">检查点与恢复</a>。</p>
 
-<h2>接入检查清单</h2>
+## 接入检查清单
+
 <ol>
 <li>通过 <code>create_penshot_agent()</code> 或 REST 启动服务，确认 <code>/api/v1/health</code> 返回 <code>healthy</code>。</li>
 <li>轮询条件使用 <code>success</code>、<code>failed</code>、<code>cancelled</code>，不要写 <code>completed</code>。</li>

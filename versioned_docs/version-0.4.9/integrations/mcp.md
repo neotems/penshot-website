@@ -7,7 +7,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>MCP（Model Context Protocol）是连接大模型客户端与外部工具的开放协议。PenShot 提供 stdio 与 HTTP 两种 MCP 服务，把剧本分镜能力暴露为七个工具，客户端按“提交任务、轮询状态、获取结果”的顺序调用。</p>
 
-<h2>架构</h2>
+## 架构
+
 <p>两种服务共用 <code>PenshotFunction</code> 与任务池实现，七个工具的名称和用途一致；参数描述与部分返回字段存在差异，详见传输章节。stdio 服务由 <code>mcp_server.py</code> 手写 JSON-RPC 循环，HTTP 服务由 <code>mcp_http_server.py</code> 基于 FastAPI 暴露 <code>/tools/*</code> 路由。</p>
 
 <div class="mermaid">flowchart LR
@@ -45,7 +46,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>stdio 模式下，每个客户端各自拉起一个 Python 进程，任务池、并发计数与结果都只存在于该进程；客户端退出后进程结束，未完成的任务随之消失。HTTP 模式在一个进程内维护全局 agent，多个客户端共享同一任务池。内存模式下任务随进程存活；启用 Redis 时默认保留 24 小时，超过后查询返回 <code>not_found</code>。需要重启后恢复或跨进程共享时，应配置 Redis 并改用 REST 服务。</p>
 
-<h2>七个工具</h2>
+## 七个工具
+
 <table>
 <thead>
 <tr><th>工具</th><th>参数</th><th>返回</th></tr>
@@ -64,7 +66,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 <p><code>language</code> 的解析在两种传输下不同：stdio 仅把字面量 <code>zh</code> 视为中文，其余值（包括 <code>中文</code>、<code>cn</code>）一律按英文处理；HTTP 使用 <code>ShotLanguage.from_string</code>，接受 <code>zh</code>、<code>中文</code>、<code>en</code>、<code>英文</code> 并忽略大小写，无法识别的值回退中文。跨传输复用时不要依赖同一个语言字符串。</p>
 <p><code>list_tasks</code> 的 <code>total</code> 是本次返回条数，不是任务总数。stdio 版只读取 <code>limit</code>，传入 <code>status_filter</code> 不会生效；HTTP 版才提供筛选。</p>
 
-<h2>调用示例</h2>
+## 调用示例
+
 <p>异步提交只需给出剧本与语言，返回的 <code>task_id</code> 用于后续查询。stdio 的响应文本是字符串化 JSON，需要再解析一次：</p>
 
 ```json
@@ -114,7 +117,7 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 <p><code>data.instructions</code> 通常包含项目信息与片段数组，另含 <code>route_plan</code>、<code>asset_plan</code> 与 <code>asset_manifest</code>；<code>data</code> 顶层还提供 <code>audit_report</code>、<code>asset_generation</code> 与 <code>metadata.quality_gate</code>。需要稳定字段时应以 SDK 的 <code>PenshotResult.data</code> 为准，不要把展示用文案当作契约。</p>
 <p>需要固定角色外观时，先读取 <code>asset_plan</code> 生成资产，再以 <code>asset_manifest</code> 重新提交。stdio 工具支持该参数，HTTP 工具不支持，完整结构见<a href="/docs/integrations/integration">集成指南</a>的资产回填章节。</p>
 
-<h2>任务生命周期</h2>
+## 任务生命周期
 
 <div class="mermaid">flowchart LR
     A["breakdown_script"] --&gt; B["task_id"]
@@ -126,7 +129,8 @@ keywords: ["MCP Server","Model Context Protocol","Claude Desktop","Cursor","stdi
 
 <p>任务级终态为 <code>success</code>、<code>failed</code>、<code>cancelled</code>；<code>completed</code> 只出现在 <code>stages_progress</code> 的阶段状态里，不能用于判断任务结束。<code>not_found</code> 表示任务号不存在，常见于进程重启、跨进程未共享存储，或 Redis 模式下超过默认 24 小时保留期。成功结果位于 <code>data.instructions</code>，失败时读取 <code>error</code>；<code>data</code> 可能为空，不能只看 <code>success</code>。同步调用超时返回 <code>status=timeout</code>，后台任务不会因此终止，可继续用 <code>task_id</code> 轮询。轮询间隔建议 1 到 3 秒，过密只会增加空转。</p>
 
-<h2>stdio 传输</h2>
+## stdio 传输
+
 <p>stdio 是桌面客户端的标准接入方式：客户端启动子进程，通过 stdin 逐行写入 JSON-RPC，通过 stdout 逐行读取响应。所有日志写入 stderr，stdout 只允许 JSON，任何多余的打印都会破坏协议流。</p>
 
 ```bash
@@ -150,7 +154,8 @@ python -m penshot.mcp_server --max-concurrent 5 --queue-size 500
 <p>服务只实现这三个方法。<code>notifications/initialized</code> 等通知与其他方法一律返回 <code>-32601</code>；resources、prompts 与订阅能力不可用。<code>breakdown_script</code> 的参数可从协议层获知，其余六个工具的参数 schema 为空，客户端需要自行约定参数名，或改用 HTTP 版联调。</p>
 <p>协议按行分帧：一行一个 JSON 对象，请求 <code>id</code> 原样回填，客户端按 <code>id</code> 匹配响应。服务不会强制先执行 <code>initialize</code>，直接发送 <code>tools/call</code> 也能得到结果，但标准客户端仍会先握手。stdin 关闭时循环退出，进程结束；需要常驻时应由客户端或进程管理器负责重启。</p>
 
-<h2>HTTP 传输</h2>
+## HTTP 传输
+
 <p>HTTP 服务用于本机联调，监听 <code>127.0.0.1:8000</code>，与 REST 服务默认端口相同，二者不要同时启动。它不是 MCP 标准的 SSE 或 Streamable HTTP 传输，而是 FastAPI 的 REST 封装，MCP 协议客户端无法直连，只可用普通 HTTP 请求调用。</p>
 
 ```bash
@@ -192,7 +197,8 @@ curl -s -X POST http://127.0.0.1:8000/tools/breakdown_script \
     C --&gt; E["空参数 schema&lt;br/&gt;三个 JSON-RPC 方法"]
     D --&gt; F["参数说明映射&lt;br/&gt;FastAPI /tools/*"]</div>
 
-<h2>服务配置</h2>
+## 服务配置
+
 <p>两个服务启动时都会创建 <code>PenshotFunction</code>。stdio 由 <code>--max-concurrent</code> 与 <code>--queue-size</code> 控制并发和队列，默认 10 与 1000；HTTP 使用 <code>create_penshot_agent()</code> 的默认值。模型配置从环境变量或 <code>.env</code> 读取，至少需要 LLM 与嵌入模型两组键。</p>
 
 ```ini
@@ -209,7 +215,8 @@ PENSHOT_EMBED__DEFAULT__DIMENSIONS=1536
 <p>多进程部署时需配置 Redis 共享任务状态，否则一个进程创建的任务在另一个进程中会返回 <code>not_found</code>；单进程可以省略。队列满时提交会被拒绝，任务可能停留在 <code>pending</code>，错误只写入日志；应监控 <code>queue_usage_percent</code>，或调大 <code>--queue-size</code> 后重启。</p>
 <p>配置从系统环境变量与 <code>.env</code> 合并读取，<code>.env</code> 会在当前工作目录、上级目录与用户配置目录中查找。模型供应商、超时与重试等字段都可通过 <code>PENSHOT_LLM__DEFAULT__*</code>、<code>PENSHOT_EMBED__DEFAULT__*</code> 覆盖。Redis 可只设置 <code>PENSHOT_REDIS_URL</code>，也可拆成 <code>PENSHOT_REDIS_HOST</code>、<code>PENSHOT_REDIS_PORT</code> 与 <code>PENSHOT_REDIS_DB</code>。</p>
 
-<h2>客户端配置</h2>
+## 客户端配置
+
 <p>Claude Desktop 的配置文件位于 macOS 的 <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> 或 Windows 的 <code>%APPDATA%\Claude\claude_desktop_config.json</code>；Cursor 使用 <code>~/.cursor/mcp.json</code> 或项目内的 <code>.cursor/mcp.json</code>。两者都使用 <code>mcpServers</code> 结构。</p>
 
 ```json
@@ -242,7 +249,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | python -m pe
 
 <p>返回 <code>protocolVersion</code> 为 <code>0.1.0</code>、<code>serverInfo.name</code> 为 <code>penshot-mcp-server</code> 即表示进程与依赖正常。</p>
 
-<h2>错误与排查</h2>
+## 错误与排查
 
 <div class="mermaid">flowchart LR
     A["读取一行输入"] --&gt; B{"JSON 可解析?"}
@@ -281,10 +288,12 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' | python -m pe
 </tbody>
 </table>
 
-<h2>安全与部署边界</h2>
+## 安全与部署边界
+
 <p>stdio 服务以启动它的用户权限运行，能够读取该用户的环境变量与文件，只应接入可信客户端。HTTP 服务不提供鉴权、TLS 与限流，CORS 默认允许所有来源，只适合绑定 <code>127.0.0.1</code> 做本机联调；需要远程访问时，应放在反向代理之后并补充身份校验。</p>
 <p>默认配置下，两种服务都把任务与结果保存在进程内，进程退出即丢失；启用 Redis 后任务状态跨进程共享，但仍不承担结果归档。生产环境若要求审计、重试或结果归档，应在 REST 层实现，而不是依赖 MCP 服务。</p>
 
-<h2>延伸阅读</h2>
+## 延伸阅读
+
 <p>官方镜像默认启动 REST 服务；需要在容器内运行 stdio MCP 时，可覆盖入口：<code>docker run --rm -i --env-file .env --entrypoint python neotems/penshot:latest -m penshot.mcp_server</code>。端口、数据卷与 Compose 配置见<a href="/docs/getting-started/docker">Docker 部署</a>。</p>
 <p>SDK 与 REST 的完整参数见<a href="/docs/integrations/integration">集成指南</a>；服务端任务池与状态机见<a href="/docs/core-design/dev-guide">开发者指南</a>与<a href="/docs/core-design/architecture">架构说明</a>；实现与示例代码见<a href="https://github.com/neopen/story-shot-agent">GitHub 仓库</a>。</p>

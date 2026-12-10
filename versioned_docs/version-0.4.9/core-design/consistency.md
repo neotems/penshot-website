@@ -9,7 +9,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>这些通道都在主链内部完成，不额外引入生成模型：契约、锚点与注释是结构化透传，规则检查是确定性判定，风格漂移用关键词重叠度估算，检索只读取已有向量库。因此一致性保障的边际成本主要是提示词长度，而不是额外推理调用。</p>
 
-<h2>策略构成</h2>
+## 策略构成
+
 <table>
 <thead>
 <tr>
@@ -110,7 +111,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
     Parse --&gt; Assets --&gt; Split --&gt; Convert --&gt; Route --&gt; Audit --&gt; Continuity</div>
 
 
-<h2>全局一致性契约</h2>
+## 全局一致性契约
+
 <p>解析节点在提取剧本的同时构建 <code>GlobalConsistencyContract</code>，挂到 <code>state.domain.contract</code>，下游只读或追加，不回退已确认的事实。</p>
 
 <table>
@@ -157,7 +159,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>外观锚点采用“首值优先”：同一字段第一次出现的值锁定，后续描述只补充缺失字段，不覆盖已确认值，保证锚点在所有片段中完全一致。服装变化不覆盖身份特征，而是进入角色的 <code>outfit_sequence</code>。</p>
 
-<h2>资产锚点与回填</h2>
+## 资产锚点与回填
+
 <p>资产计划把契约中的角色、道具、场景转换为可复用的视觉锚点，默认只声明规格；下游通过 <code>asset_manifest</code> 回填真实引用后，路由节点把首帧资产挂到片段上。</p>
 
 <table>
@@ -195,7 +198,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>资产计划如何交给下游、如何回填真实引用见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>；首帧引用与场景锚定规则见<a href="/docs/advanced/first-frame">首帧与图生视频</a>；模型选型见<a href="/docs/advanced/model-routing">模型路由</a>。</p>
 
-<h2>全局元数据与连续性锚点</h2>
+## 全局元数据与连续性锚点
+
 <p>解析节点从全剧提取 <code>global_metadata</code>，它是跨场景一致性的事实来源；下游只读不改。</p>
 
 <table>
@@ -261,7 +265,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 </tbody>
 </table>
 
-<h2>提示词约束</h2>
+## 提示词约束
+
 <p>转换节点在每个片段提示词中注入四段上下文，来源均为 <code>global_metadata</code> 与片段的 <code>continuity_notes</code>。</p>
 
 <table>
@@ -293,7 +298,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>四段内容装入模板的【全剧上下文】区块，并在生成指令中追加【重要约束】：人物外观、道具、场景与上下文保持一致。冲突时以上下文为准，而非模型自由发挥。场景过滤的依据是 <code>appears_in</code>；该字段缺失或没有命中时，段落退回全量列表，宁可多给上下文也不省略约束。</p>
 
-<h2>六项基础检查</h2>
+## 六项基础检查
+
 <p>连续性守护节点先执行六项以关键词和数值规则为主的检查，不调用 LLM；契约级检查在其上叠加。</p>
 
 <table>
@@ -342,7 +348,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>误报边界：词表法对近义表达与隐含动作不敏感；“转头”不在动作词表；缺少分镜或片段时对应检查直接跳过。动作、道具与场景频率类检查标记为 <code>auto_fixable=False</code>，避免用重跑分镜的空转去“修复”启发式判定。</p>
 
-<h2>契约级检查与快照</h2>
+## 契约级检查与快照
+
 <p>主链入口是 <code>check_with_contract(context, contract)</code>：先跑六项基础检查，再叠加契约校验、结构化锚点、跨块校验，最后由工作流追加风格漂移检测并记录状态快照。</p>
 
 <table>
@@ -382,7 +389,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>锚点与快照只用于校验和观测：快照不会驱动状态回滚，契约冲突也不会改写已确认的剧本事实，而是转为修复参数或人工项。风格画像优先取自契约的 <code>style_anchor</code>，缺失时按类型推断或检索知识库。</p>
 
-<h2>修复回路</h2>
+## 修复回路
+
 <p>质量审计与连续性守护都会把问题转换为修复参数，但回流路径不同：审计固定回转换节点，连续性按问题来源回到解析、拆分、切割或转换。</p>
 
 
@@ -411,7 +419,8 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>修复结论可核对：<code>repair_issue_count</code> 与 <code>repair_action_count</code> 分列，只有真正执行的修复动作才会通过规则复检更新 <code>post_repair_score</code>，否则保持等于检测分；<code>repair_status</code> 取 <code>repaired</code> / <code>partial</code> / <code>manual_required</code> / <code>no_action_taken</code>，聚合优先级为“空转 &gt; 人工 &gt; 部分/完成”。无自动策略的问题进入 <code>requires_manual_fix</code>，不再反复触发修复循环；有自动策略却零动作会被如实标记为空转。</p>
 
-<h2>RAG 模板召回</h2>
+## RAG 模板召回
+
 <p>提示词模板库按相似度检索成功案例，供转换节点参考；默认先查本剧本，名额未满时只读回退到其他剧本的活跃模板。</p>
 
 <table>
@@ -450,14 +459,16 @@ keywords: ["一致性策略","一致性契约","角色一致性","场景连贯",
 
 <p>跨剧本召回是只读的：不会把其他剧本的模板写回当前剧本，也不会修改对方的审计状态。向量库为空、索引不可用或检索异常时返回空结果，不阻断主流程。详细构建流程见<a href="/docs/knowledge/rag-knowledge-base">RAG 知识库</a>。</p>
 
-<h2>固定视频种子</h2>
+## 固定视频种子
+
 <p>0.4.8 起视频提示词带 <code>seed</code> 字段。转换节点在输出前调用 <code>_apply_video_seed</code>，为所有尚未设置 seed 的片段补齐同一个值：显式配置 <code>ShotConfig.video_seed</code> 时优先采用；未配置时对剔除 <code>metadata</code> / <code>stats</code> 的解析剧本做 SHA-256 取前 8 位十六进制并限制在 2^31-1 内，保证同一剧本重复运行得到同一 seed。</p>
 
 <p><code>global_settings</code> 仍只包含 <code>style_consistency</code> 与 <code>use_common_negative_prompt</code>，seed 不写在这里，而是逐片段落在 <code>AIVideoPrompt.seed</code>；模型适配器再把它透传到下游参数（<code>model_adapter</code> 各模型的参数包都带 <code>seed</code>）。资产规格中的 <code>consistency.seed</code> 是独立建议值，供静态资产生成使用。</p>
 
 <p>固定 seed 只稳定同一剧本内的随机性，跨任务沿用同一值只能重现画面风格，不能保证内容正确；执行层若需复现，应记录实际使用的 seed 与模型版本。</p>
 
-<h2>当前限制</h2>
+## 当前限制
+
 <table>
 <thead>
 <tr>

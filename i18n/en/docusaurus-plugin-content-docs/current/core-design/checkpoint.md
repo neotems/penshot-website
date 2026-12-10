@@ -9,7 +9,9 @@ keywords: ["checkpoint","resume from checkpoint","LangGraph checkpoint","SQLite"
 <blockquote>
 <p><strong>Fact boundaries</strong>: this page describes the actual wiring of <code>WorkflowCheckpointer</code> (<code>workflow_checkpointer.py</code>) and <code>MultiAgentPipeline</code>, corresponding to the v0.4.9 source code. Checkpoints store process state and cannot replace business result archives; sharing the same SQLite file across replicas is still unsafe.</p>
 </blockquote>
-<h2>Capability Boundaries</h2>
+
+## Capability Boundaries
+
 <table>
 <thead>
 <tr>
@@ -51,7 +53,9 @@ keywords: ["checkpoint","resume from checkpoint","LangGraph checkpoint","SQLite"
 </tr>
 </tbody>
 </table>
-<h2>Write Mechanism</h2>
+
+## Write Mechanism
+
 <p>LangGraph's <code>BaseCheckpointSaver</code> defines the save and read interfaces. The workflow writes one snapshot at each super-step boundary: synchronous execution uses <code>put</code> / <code>get_tuple</code>, while asynchronous execution uses <code>aput</code> / <code>aget_tuple</code>. Snapshots save process state rather than result state, which is what makes backtracking and resumption possible.</p>
 
 <div class="mermaid">sequenceDiagram
@@ -77,7 +81,9 @@ keywords: ["checkpoint","resume from checkpoint","LangGraph checkpoint","SQLite"
 
 <p>The diagram above is LangGraph's full read/write path. PenShot has wired up both the write loop and “query history → restore state”: repeated execution of the same task reuses the most recent timeline; if the previous round already finished normally, execution starts from the new input.</p>
 <p>A checkpoint record uses <code>(thread_id, checkpoint_ns, checkpoint_id)</code> as its composite primary key. <code>checkpoint_ns</code> is the subgraph namespace, which is an empty string for the top-level graph; <code>checkpoint_id</code> increases in execution order. The same <code>thread_id</code> corresponds to one complete timeline, and changing <code>thread_id</code> produces a new timeline.</p>
-<h2>Storage Modes and Degradation</h2>
+
+## Storage Modes and Degradation
+
 <table>
 <thead>
 <tr>
@@ -125,7 +131,9 @@ keywords: ["checkpoint","resume from checkpoint","LangGraph checkpoint","SQLite"
     end</div>
 
 <p>After the SQLite connection is established, <code>PRAGMA journal_mode=WAL</code> and <code>PRAGMA synchronous=NORMAL</code> are executed. WAL improves single-file read/write concurrency but does not change what <code>SqliteSaver</code> is: lightweight, synchronous, aimed at small-scale scenarios, and not designed to scale with multithreading.</p>
-<h2>Files and Table Structure</h2>
+
+## Files and Table Structure
+
 <p>One database file per task, with directories isolated by script; the isolation relies on path construction rather than database fields.</p>
 
 ```text
@@ -176,11 +184,14 @@ CREATE TABLE IF NOT EXISTS writes (
         DB --&gt; Storage
     end</div>
 
-<h2>Snapshot Content and Observation</h2>
+## Snapshot Content and Observation
+
 <p>A <code>checkpoints</code> record contains the channel values after execution, the parent checkpoint ID, the serialization type, and metadata; <code>writes</code> holds pending writes not yet merged into channels, used to replay node outputs already completed within the same super-step. Both are serialized by LangGraph, and business code should not parse the BLOBs directly.</p>
 <p>Observation is based on the database. Running <code>SELECT thread_id, COUNT(*) FROM checkpoints GROUP BY thread_id;</code> confirms the number of timelines for the same task; running <code>SELECT COUNT(*) FROM checkpoints;</code> confirms whether writes actually occurred. Repeated runs of the same <code>task_id</code> should hit the same <code>thread_id</code>; if the timeline keeps growing with each run, the task identifier is being reassigned.</p>
 <p>Checkpoints do not store the raw LLM requests and responses. To reproduce prompts, combine business logs, template versions, and the input script; disk usage grows linearly with the number of tasks and super-steps, and a long script produces many snapshots in a single task.</p>
-<h2>WorkflowCheckpointer</h2>
+
+## WorkflowCheckpointer
+
 <p>The facade class encapsulates mode selection, storage paths, and connection management, exposing a saver and the runtime configuration.</p>
 
 <div class="mermaid">flowchart TB
@@ -236,7 +247,8 @@ CREATE TABLE IF NOT EXISTS writes (
 </tbody>
 </table>
 <p><code>CheckpointerFactory</code> reuses instances keyed by <code>{script_id}_{task_id}</code> under a <code>threading.RLock</code>, avoiding duplicate SQLite connections. The pipeline <code>close()</code> calls <code>release_checkpointer</code>; the application shutdown hook calls <code>close_all_checkpointers()</code>, so connections are released properly.</p>
-<h2>Call Chain and Resume Decision</h2>
+
+## Call Chain and Resume Decision
 
 ```text
 # workflow_pipeline.py —— 初始化时创建管理器
@@ -306,7 +318,9 @@ final_result = await self._enhanced_workflow_execution(
     W4 --&gt; R2</div>
 
 <p>Resuming only skips completed nodes and does not change business semantics: if the previous round stopped at human intervention or error handling, it will re-enter the corresponding branch according to the current configuration. The value of checkpoints thus extends from “post-mortem analysis” to “continuing failed tasks”, but business results should still be archived separately.</p>
-<h2>Asynchronous Execution Boundaries</h2>
+
+## Asynchronous Execution Boundaries
+
 <p><code>ainvoke</code> calls the saver's <code>aput</code> / <code>aget_tuple</code> / <code>alist</code>, and the synchronous <code>SqliteSaver</code> throws <code>NotImplementedError</code> for all three. The project therefore switched the whole execution chain back to synchronous <code>invoke</code> and kept a commented-out <code>await workflow.ainvoke(...)</code> on the fallback path.</p>
 
 <div class="mermaid">flowchart LR
@@ -346,7 +360,9 @@ final_result = await self._enhanced_workflow_execution(
 </tbody>
 </table>
 <p>The two chains cannot be crossed: an asynchronous workflow with a synchronous saver fails on the very first write, while a synchronous workflow with an asynchronous saver never receives the coroutine result. Which one to choose depends on whether the caller is already inside an event loop.</p>
-<h2>Configuration Options</h2>
+
+## Configuration Options
+
 <table>
 <thead>
 <tr>
@@ -389,7 +405,9 @@ final_result = await self._enhanced_workflow_execution(
 </tbody>
 </table>
 <p>The comment on <code>checkpoint_mode</code> still lists <code>postgres</code>, but the enum only has <code>MEMORY</code> and <code>SQLITE</code>. When another value is passed in, <code>_determine_mode</code> falls into the <code>auto</code> branch, is handled with SQLite logic, and does not raise an error.</p>
-<h2>Common Failures</h2>
+
+## Common Failures
+
 <table>
 <thead>
 <tr>
@@ -426,14 +444,18 @@ final_result = await self._enhanced_workflow_execution(
 </tr>
 </tbody>
 </table>
-<h2>Remaining Boundaries</h2>
+
+## Remaining Boundaries
+
 <ol>
 <li>Resumption depends on the most recent snapshot. If the last super-step before a failure already cleared <code>next</code>, the task executes from scratch with the new input; when strict idempotency is required, result validation should still be done in the business layer.</li>
 <li>Cleanup truncates only by the number of task files, not by business time or script status; cross-script retention policies must be handled by upper-layer operations.</li>
 <li>SQLite remains a single-machine backend. Multiple replicas sharing the same path contend for write locks and cannot be used as distributed checkpoints.</li>
 </ol>
 <p>The longer-term direction is to switch to <code>AsyncSqliteSaver</code> to support async chains, or to introduce Postgres / Redis backends for multi-machine sharing; these belong to future versions, not current capabilities.</p>
-<h2>Pre-launch Checklist</h2>
+
+## Pre-launch Checklist
+
 <ul>
 <li>No “dependency not installed” or “SQLite unavailable” warnings appear in the startup log.</li>
 <li><code>data/checkpoints</code> exists and is writable; when deploying in containers, mount a persistent volume so it is not lost when the image is rebuilt.</li>

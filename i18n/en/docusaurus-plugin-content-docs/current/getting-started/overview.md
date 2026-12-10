@@ -7,12 +7,13 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 
 <p>PenShot (<code>story-shot-agent</code>) is an open-source screenplay-to-storyboard agent built on LangGraph: give it a screenplay of any length and it returns storyboard prompt packages that can be handed to video models such as Sora, Runway, Veo and Kling to generate fragment by fragment, together with an asset plan and model routing results. Current version <strong>v0.4.9</strong>.</p>
 
-<h2>Positioning</h2>
+## Positioning
+
 <p>Mainstream video models usually generate only 5–10 seconds of footage per call, so a longer film has to be split, generated segment by segment and then stitched. PenShot handles the most error-prone step in that chain: breaking the screenplay into fragments that respect the duration limit while keeping characters, scenes, props and actions connected across fragments.</p>
 <p>Input can be a natural-language screenplay, a standard screenplay or existing storyboard text; the output is a fragment sequence, bilingual (Chinese/English) positive and negative prompts for each fragment, capability-matched model routing results, and an asset plan for character three-view sheets, prop stills and scene anchors. Video generation, stitching and lip-sync alignment are left to downstream tools. Typical uses include batch storyboarding for short-form video, film and television previsualization, and prototyping game cutscenes.</p>
 <p>Model adaptation has two layers: the <code>VideoModelType</code> enum covers 8 base models such as Runway Gen-2, Sora, Veo, Pika, Midjourney, Stable and DALL·E; the model capability registry introduced in v0.4.3 further records <code>runway_gen4</code>, <code>kling_3</code>, <code>luma_dream</code>, <code>sora_2</code> and <code>pika_2</code>, capturing maximum duration, image-to-video support, camera control, consistency and style tendencies. <code>AudioModelType</code> covers XTTSv2, AudioLDM_3, Bark, ElevenLabs, Azure TTS and OpenAI TTS, 6 in total.</p>
 
-<h2>Eight-stage Workflow</h2>
+## Eight-stage Workflow
 
 <div class="mermaid">flowchart LR
     subgraph Input["Input Layer"]
@@ -101,7 +102,8 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 </tbody>
 </table>
 
-<h2>Core Capabilities</h2>
+## Core Capabilities
+
 <table>
 <thead>
 <tr>
@@ -153,7 +155,8 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 </tbody>
 </table>
 
-<h2>Output Structure</h2>
+## Output Structure
+
 <p>The top level of a task result is <code>task_id</code>, <code>status</code>, <code>success</code> and <code>data</code>; besides <code>instructions</code>, <code>data</code> also contains <code>asset_plan</code>, <code>asset_manifest</code>, <code>asset_generation</code>, <code>audit_report</code>, <code>consistency_contract</code>, <code>continuity_issues</code>, <code>warnings</code> and <code>metadata.quality_gate</code>. Every fragment carries its own model and style fields, so it can be fed to a downstream generation service independently.</p>
 
 ```json
@@ -204,7 +207,8 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 
 <p><code>project_info</code> summarizes the fragment count and total duration; <code>route_plan</code> records the target model, routing mode and blocked fragments for each fragment; <code>asset_plan</code> holds declarative image-generation instructions, while <code>asset_manifest</code> is the binding result after downstream backfill. <code>prompt</code> is an English description plus a Chinese counterpart; <code>negative_prompt</code> excludes common flaws such as cartoons, deformed hands and watermarks; <code>audio_prompt</code> uses <code>voice_type</code> to distinguish narration from character dialogue and chains context through <code>previous_audio_id</code>. The sample file on disk names the audio field <code>audio_prompt</code>, while the current <code>AIVideoPrompt</code> model names it <code>audio</code>; when writing parsing code, follow the model definition.</p>
 
-<h2>Integration Options</h2>
+## Integration Options
+
 <table>
 <thead>
 <tr>
@@ -243,7 +247,8 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 </table>
 <p>All the entry points above share the same task pool and workflow, so task states and results are identical. For integration details see <a href="/docs/integrations/integration">Integration Guide</a> and <a href="/docs/integrations/mcp">MCP Server</a>; for container deployment see <a href="/docs/getting-started/docker">Docker Deployment</a>.</p>
 
-<h2>Current Limitations</h2>
+## Current Limitations
+
 <table>
 <thead>
 <tr>
@@ -284,7 +289,8 @@ keywords: ["PenShot","Project Overview","screenplay-to-storyboard agent","LangGr
 </table>
 <p>These limitations do not affect the usability of the main “screenplay → storyboard prompts” pipeline, but they are the parts to evaluate before choosing PenShot for production.</p>
 
-<h2>Next Steps</h2>
+## Next Steps
+
 <ul>
 <li><a href="/docs/getting-started/quick-start">Quick Start</a>: install, configure and run your first task.</li>
 <li><a href="/docs/core-design/architecture">Architecture</a>: the twelve registered nodes, eight-state decision routing and loop protection.</li>

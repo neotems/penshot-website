@@ -9,7 +9,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 
 <blockquote>The prose on this site is written against the v0.4.9 source. 0.4.6–0.4.9 are all compatibility fixes or security hardening: the contract schema stays at <code>0.4.4</code> and SDK, REST and MCP usage is unchanged. From 0.4.9 the license moves from MIT to Apache-2.0.</blockquote>
 
-<h2>Release Overview</h2>
+## Release Overview
+
 <table>
 <thead>
 <tr><th style="text-align:left">Version</th><th style="text-align:left">Date</th><th style="text-align:left">Type</th><th style="text-align:left">Highlights</th><th style="text-align:left">Compatibility</th></tr>
@@ -28,16 +29,19 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h2>v0.4.9 · 2026-11-26</h2>
+## v0.4.9 · 2026-11-26
+
 <p>Using the run logs of three real screenplays as samples, this release closes out false positives and false blocks in the storyboard pipeline across camera movement, props, characters, locations, audit and routing; the license also moves to Apache-2.0. Functional changes concentrate on storyboarding, continuity, prompt conversion, model routing and workflow decisions.</p>
 
-<h3>Camera Movement Detection and Duration</h3>
+### Camera Movement Detection and Duration
+
 <ul>
 <li>English camera movement keywords now match on word boundaries: <code>pan</code> no longer matches <code>apartment</code>, <code>pants</code> or <code>panic</code>, and <code>tilt</code> no longer matches character poses such as <code>head tilted</code>; verb inflections such as <code>pans</code>, <code>panning</code>, <code>zooms</code> and <code>orbits</code> are now covered.</li>
 <li>Fixed incorrect <code>camera.motion</code> values polluting storyboard duration estimates through motion detection (motion uses a different baseline than static); the same detection in the model adapter is fixed as well, and the resulting spurious “camera keyword conflict” warnings are eliminated.</li>
 </ul>
 
-<h3>Prop, Action and Character Continuity</h3>
+### Prop, Action and Character Continuity
+
 <ul>
 <li>Prop possession now uses an explicit release model: after actions such as put down, place on, hand to, give to, throw, drop, slam, bump into and knock over, take off and take out, the possession state is cleared; when the released object does not match, the currently held prop is cleared.</li>
 <li>Props mentioned inside dialogue elements are treated as topics and no longer counted toward character possession; a structured <code>prop_object</code> is only trusted when it appears in the element's original text, otherwise extraction falls back to holding-verb text.</li>
@@ -45,31 +49,36 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Voice-over characters or characters that only appear as sound (such as the other party on a phone call) are counted toward coverage via their dialogue element's shot assignment, so <code>character_not_in_shots</code> is no longer falsely reported.</li>
 </ul>
 
-<h3>Location Rewriting and Scene Anchoring</h3>
+### Location Rewriting and Scene Anchoring
+
 <ul>
 <li>Added a location vocabulary for “coffee shop / café / street corner”: when the planned location reads “beside the bench outside the coffee shop on a city street corner”, <code>cafe</code>, <code>coffee shop</code>, <code>street</code> and <code>street corner</code> in the prompt are treated as the same location instead of blocking the fragment as an unplanned location.</li>
 <li>Fixed collocations that are not locations, such as <code>library card</code>, are masked before detection; short words covered by longer location terms are suppressed by matched span, so no conflicts remain after a successful rewrite.</li>
 <li>The storyboard stage now keeps fragment continuity notes and adds the scene ID, fixing scene resolution during location rewriting.</li>
 </ul>
 
-<h3>Audit, Routing and Text Detection</h3>
+### Audit, Routing and Text Detection
+
 <ul>
 <li>Aligned with the continuity check: when every pending moderate issue lands in <code>requires_manual_fix</code> (no automated strategy), a warning is recorded and execution continues, instead of repairing repeatedly until the audit loop limit is exceeded, the task hands over to human intervention and finally fails on timeout.</li>
 <li>The model support check now uses the capability registry (<code>get_capability</code> / <code>parse_model_name</code>), fixing an <code>AttributeError</code> caused by accessing the non-existent <code>ShotConfig.supported_models</code>; registered models such as <code>kling_3</code> and <code>runway_gen4</code> are no longer misjudged as unsupported.</li>
 <li><code>critical_text</code> detection is stricter: a bare “sign / signboard” no longer constitutes a readable-text requirement, which now needs explicit wording such as “text / lettering / reads / shop name”; atmospheric signs such as “the coffee shop sign is blurrily visible” no longer trigger false reports that the first frame lacks text evidence.</li>
 </ul>
 
-<h3>License and Upgrade</h3>
+### License and Upgrade
+
 <ul>
 <li>The project license moves from MIT to Apache-2.0, with unified SPDX header comments, a new <code>NOTICE</code> and a matching replacement of <code>LICENSE</code>; downstream redistribution must keep <code>LICENSE</code> and <code>NOTICE</code>.</li>
 <li>No breaking API changes: the contract schema, SDK usage and configuration keys stay compatible.</li>
 <li>All behavioral changes reduce false positives: a fragment's <code>camera.motion</code> may return to <code>static</code> or to the real camera movement from a misjudged <code>pan</code> / <code>tilt</code>, and storyboard duration estimates change accordingly; atmospheric-sign fragments are no longer routed for <code>critical_text</code> reasons; moderate issues without an automated strategy no longer block the pipeline and are instead carried as manual items in the output <code>warnings</code>.</li>
 </ul>
 
-<h2>v0.4.8 · 2026-11-21</h2>
+## v0.4.8 · 2026-11-21
+
 <p>Consistency closure across continuity, memory, reports and checkpoints. No breaking changes and no data migration needed; configuration keys and SDK usage stay unchanged.</p>
 
-<h3>Continuity and Audit</h3>
+### Continuity and Audit
+
 <ul>
 <li>When no continuity issue can be repaired automatically, an <code>unfixable_skipped</code> round is recorded; <code>final_status</code> changes from <code>not_checked</code> to <code>continued_with_issues</code>, so it no longer contradicts the fact that the check ran and the flow continued.</li>
 <li>Appearance continuity state clauses no longer mix in costume anchors, so the same character is not falsely reported as changing appearance because of an action or emotion.</li>
@@ -77,14 +86,16 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>The audit model-support check is aligned with the capability registry; historical stage statistics without completeness are no longer misjudged as <code>poor</code>; stage issues are recomputed after repair to avoid no-op loops; the <code>last_audit_result</code> state field is declared, fixing inconsistent audit state caused by a missing field when restoring from a checkpoint.</li>
 </ul>
 
-<h3>Memory and Prompts</h3>
+### Memory and Prompts
+
 <ul>
 <li>The three memory layers now share <code>BaseMemoryLayer</code> with unified key-based access, cleanup and statistics scaffolding; the read path and workflow key consistency are fixed.</li>
 <li>Medium-term summary read/write now consistently uses <code>medium_summary.json</code> and can be read back after a restart; long-term memory gains a retention limit <code>long_term_max_documents</code> (default 500) that automatically prunes the oldest records after writing.</li>
 <li>Fragments get a fixed <code>seed</code>: an explicit configuration wins, otherwise a stable value is derived from the screenplay content; the audio chain resets every round, screenplay language inference and audio prompt normalization are added, and templates can be migrated across screenplays.</li>
 </ul>
 
-<h3>Checkpoints and Reports</h3>
+### Checkpoints and Reports
+
 <ul>
 <li>The same task uses a stable <code>thread_id</code> (<code>{script_id}_{task_id}</code>); when a task starts it detects the most recent unfinished snapshot and continues from <code>None</code>; at the end of a task old checkpoints are pruned according to <code>max_checkpoints_per_script</code>, and the checkpoint connection is released when the app shuts down.</li>
 <li><code>quality_report.json</code> gains <code>post_repair_score</code>, <code>repair_status</code>, <code>repair_issue_count</code> and <code>repair_action_count</code>; the post-repair recheck score is no longer confined to the audit details.</li>
@@ -92,17 +103,20 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li><code>continuity_report.json</code>'s <code>final_status</code> gains the value <code>continued_with_issues</code>; downstream code relying on the old enum values should handle unknown values with a fallback.</li>
 </ul>
 
-<h2>v0.4.7 · 2026-11-20</h2>
+## v0.4.7 · 2026-11-20
+
 <p>Scene authority, the contract repair loop and P0–P2 quality closure. The contract schema stays at <code>0.4.4</code> and all new metadata is optional.</p>
 
-<h3>Scenes and First Frames</h3>
+### Scenes and First Frames
+
 <ul>
 <li>When a fragment's scene already has a registered first-frame asset, the planned scene is the only authority and generation no longer degrades to text-to-video; a mismatch between the planned scene and the first-frame asset counts as a contract violation and joins the quality audit and repair.</li>
 <li>Prompts are rewritten according to the planned location; a location conflict blocks the fragment directly and the warning reports the planned location and the expected first-frame asset. Location resolution now goes <code>scene_id</code> → <code>continuity_notes</code> scene → unique location name in the screenplay, and skips when ambiguous instead of guessing wrong.</li>
 <li>Shot-size expressions are normalized consistently and detection is tightened while subjective angles such as POV are preserved; only one rewrite summary is emitted per round.</li>
 </ul>
 
-<h3>Contract and Repair Loop</h3>
+### Contract and Repair Loop
+
 <ul>
 <li>Repair parameters now use deterministic issue codes and are settled against real actions, avoiding “fake repairs” and no-op retries; repair status is kept by priority, and converged, degraded and manual items are no longer double-counted in <code>requires_manual_fix</code>.</li>
 <li><code>unknown_character</code> distinguishes real characters in the screenplay from generation hallucinations: a real character converges once registered in the contract, and repairs are only dispatched for hallucinated characters; composite main characters (such as “Li Ming, Zhang Chen”) are validated and repaired per character.</li>
@@ -110,7 +124,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>The audit node and the post-repair recheck only trust the final artifact snapshot, so converged historical violations are no longer deducted again.</li>
 </ul>
 
-<h3>Audit and Observability</h3>
+### Audit and Observability
+
 <ul>
 <li>Audit status, score and verdict are all computed from the check pass rate, and the verdict lists the failed checks.</li>
 <li>Test runs no longer write <code>logs/penshot_&lt;date&gt;.log</code>; <code>PENSHOT_LOG_TO_FILE=0</code> disables file logging and <code>PENSHOT_LOG_FILE</code> sets the log path.</li>
@@ -118,7 +133,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>In plan mode the asset pending log drops from WARNING to INFO and reports the actual number still to be generated; the camera conflict vocabulary is aligned with same-family detection, reducing false positives on synonymous camera movements.</li>
 </ul>
 
-<h2>v0.4.6 · 2026-11-17</h2>
+## v0.4.6 · 2026-11-17
+
 <p>Security hardening on the REST and configuration side, with external behavior kept compatible.</p>
 
 <ul>
@@ -129,10 +145,12 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Compatibility: requests that override <code>checkpoint_dir</code> or <code>postgres_uri</code> are reset / stripped; other fields and usage are unchanged.</li>
 </ul>
 
-<h2>v0.4.5 · 2026-11-14</h2>
+## v0.4.5 · 2026-11-14
+
 <p>Storyboard defect fixes and asset chain closure. No breaking API changes; SDK usage stays unchanged.</p>
 
-<h3>Storyboard Generation</h3>
+### Storyboard Generation
+
 <ul>
 <li>Fragment durations are now derived deterministically from action nodes, and a total fragment-duration report is output; warnings only fire when the result materially deviates from the shot plan.</li>
 <li>Added detection, merging and re-splitting of over-long duplicate fragments in the same shot, with fragment references kept consistent after renumbering.</li>
@@ -140,14 +158,16 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Added screenplay language inference and audio prompt normalization, outputting <code>dialogue_language</code>.</li>
 </ul>
 
-<h3>Asset and Style Consistency</h3>
+### Asset and Style Consistency
+
 <ul>
 <li>Style anchoring evidence now extends to ambient sound and lighting; without signals it falls back to mood / lighting / palette and writes the provenance.</li>
 <li>The costume material vocabulary is extended and materials given in the screenplay are backfilled with priority; asset declaration and backfill form a closed loop where missing items are visible and can be filled in.</li>
 <li>Assets missing key costume fields now degrade to a silhouette or back view instead of blocking the fragment.</li>
 </ul>
 
-<h3>Quality Gate and P0 Fixes</h3>
+### Quality Gate and P0 Fixes
+
 <ul>
 <li>When a scene anchor does not match, the fragment is replaced or blocked automatically, and the blocked state survives route rebuilding.</li>
 <li>A repair stage with zero actions must raise an error and be flagged, and detection scores and repair scores are reported separately.</li>
@@ -155,16 +175,19 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>The quality audit now trusts contract validation results; <code>critical_text</code> is judged only by readable text; shot size follows the shot plan while preserving POV; stairwell/corridor synonyms are normalized.</li>
 </ul>
 
-<h3>Upgrade and Compatibility</h3>
+### Upgrade and Compatibility
+
 <ul>
 <li>Newly added fields such as <code>degraded_assets</code>, <code>dialogue_language</code> and the <code>quality_gate</code> marker are all optional, and older artifacts can still be parsed.</li>
 <li>No data migration is required; to use the new quality markers, simply re-run tasks after upgrading.</li>
 </ul>
 
-<h2>v0.4.4 · 2026-11-11</h2>
+## v0.4.4 · 2026-11-11
+
 <p>Continuity closed loop and first-frame semantics hardening; this is the release with the most concentrated behavioral changes of the phase.</p>
 
-<h3>Continuity and Repair Loop</h3>
+### Continuity and Repair Loop
+
 <ul>
 <li>Cross-scene transitions now insert deterministic transition shots, fixing the problem where <code>scene_jump</code> retries kept re-running the storyboard without resolving the issue.</li>
 <li>Single-round appearance continuity comparison now uses the main costume set, so added or removed accessories and footwear are no longer falsely reported as an “appearance change”.</li>
@@ -172,14 +195,16 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Style dimensions are completed to six-dimension prefixes by genre/mood, mutually exclusive lighting keeps only one family, and genre aliases are normalized with provenance output.</li>
 </ul>
 
-<h3>First Frames and Asset References</h3>
+### First Frames and Asset References
+
 <ul>
 <li>Character three-view sheets and prop stills are no longer used as first frames; <code>asset_ref</code> now only represents a fragment's first frame. <code>usage.fragments</code> is backfilled and kept consistent with routing references.</li>
 <li>When a scene already has a registered scene asset, image-to-video routing no longer degrades to text-to-video; fragments without a main character also use the scene first frame for two-stage generation.</li>
 <li>Fixed a broken phrase (“of nothing”) produced by first-frame prompts in old artifacts; non-character placeholder names are normalized to empty.</li>
 </ul>
 
-<h3>Prompts, Templates and Quality Rules</h3>
+### Prompts, Templates and Quality Rules
+
 <ul>
 <li>Fixed template index loading that treated the old filename as empty and thus matched nothing, and where a single-document index overwrote the existing index; added structured retrieval diagnostics and read-only recall snapshots.</li>
 <li>Template ingestion now unifies the quality audit and memory layer policies, writing <code>source</code> / <code>audit_status</code>, with defective legacy templates excluded from recall by default.</li>
@@ -187,7 +212,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Shot-size consistency is judged by the final prompt, preserving the source shot size and original value provenance.</li>
 </ul>
 
-<h3>Upgrade and Migration</h3>
+### Upgrade and Migration
+
 <ul>
 <li><code>CONTRACT_SCHEMA_VERSION</code> is raised to <code>0.4.4</code>, consistent with <code>asset_plan</code>, <code>asset_manifest</code> and the routing contract; all new fields are optional. This contract version holds through 0.4.9.</li>
 <li>Defective templates already ingested in 0.4.3 need a one-time migration: <code>python scripts/migrate_prompt_templates_044.py</code> defaults to dry-run, add <code>--apply</code> after confirming to write; <code>--script-id</code> restricts it to a single screenplay.</li>
@@ -196,7 +222,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>If downstream code uses <code>asset_ref</code> as a character three-view or prop image, it must switch to reading the fragment first-frame reference, otherwise it will get an empty value or the scene first frame.</li>
 </ul>
 
-<h2>v0.4.3 · 2026-11-09</h2>
+## v0.4.3 · 2026-11-09
+
 <p>Adds model routing and structured camera control, decoupling prompt generation from target model decisions.</p>
 
 <ul>
@@ -207,7 +234,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Fixed repeated <code>time_gap</code> retries and continuity node crashes.</li>
 </ul>
 
-<h2>v0.4.2 · 2026-11-06</h2>
+## v0.4.2 · 2026-11-06
+
 <p>Introduces the declarative asset plan and downstream handoff; PenShot calls no text-to-image API by default.</p>
 
 <ul>
@@ -218,7 +246,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Asset states include <code>pending</code>, <code>generated</code>, <code>failed</code> and <code>skipped</code>; the manifest only covers existing assets and never adds or removes asset specs.</li>
 </ul>
 
-<h2>v0.4.1 · 2026-11-05</h2>
+## v0.4.1 · 2026-11-05
+
 <p>Wraps up continuity pre-constraints and hardens reports.</p>
 
 <ul>
@@ -227,7 +256,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Fixed the issue where asynchronous persistence of the continuity report could not be awaited.</li>
 </ul>
 
-<h2>v0.4.0 · 2026-11-03</h2>
+## v0.4.0 · 2026-11-03
+
 <p>Adds the target model adaptation layer and integrates it into the main pipeline.</p>
 
 <ul>
@@ -235,7 +265,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Model adaptation is separated from prompt generation, and later versions build per-fragment automatic model selection on top of it.</li>
 </ul>
 
-<h2>0.3.x Series</h2>
+## 0.3.x Series
+
 <table>
 <thead>
 <tr><th style="text-align:left">Version</th><th style="text-align:left">Date</th><th style="text-align:left">Main changes</th></tr>
@@ -257,7 +288,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h2>0.2.x Series</h2>
+## 0.2.x Series
+
 <table>
 <thead>
 <tr><th style="text-align:left">Version</th><th style="text-align:left">Date</th><th style="text-align:left">Main changes</th></tr>
@@ -271,7 +303,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h2>0.1.x Series</h2>
+## 0.1.x Series
+
 <table>
 <thead>
 <tr><th style="text-align:left">Version</th><th style="text-align:left">Date</th><th style="text-align:left">Main changes</th></tr>
@@ -283,7 +316,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h2>Upgrade and Compatibility</h2>
+## Upgrade and Compatibility
+
 <p>Before upgrading, pin the version number and keep one replayable set of old artifacts; when a contract change is involved, handle it as described in the table below.</p>
 
 <table>
@@ -304,7 +338,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h3>Contract and Documentation Mapping</h3>
+### Contract and Documentation Mapping
+
 <table>
 <thead>
 <tr><th style="text-align:left">Contract / field</th><th style="text-align:left">Since version</th><th style="text-align:left">Notes</th></tr>
@@ -321,7 +356,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 </tbody>
 </table>
 
-<h2>Versioning and Documentation Policy</h2>
+## Versioning and Documentation Policy
+
 <ul>
 <li>0.x stage: minor version numbers add backward-compatible features and patch numbers carry compatible fixes; no 1.0-level API stability is promised yet.</li>
 <li>Breaking changes, default behavior changes and data migrations appear both on this page and in the corresponding Release Notes, and each one should be checked before upgrading.</li>
@@ -330,7 +366,8 @@ keywords: ["PenShot changelog","CHANGELOG","release notes","upgrade guide","sema
 <li>Packages are governed by <a href="https://pypi.org/project/penshot/" target="_blank" rel="noopener">PyPI</a>, and container images by <a href="https://hub.docker.com/r/neotems/penshot" target="_blank" rel="noopener">Docker Hub</a>.</li>
 </ul>
 
-<h2>Related Links</h2>
+## Related Links
+
 <ul>
 <li><a href="https://github.com/neopen/story-shot-agent/releases" target="_blank" rel="noopener">GitHub Releases</a>: build artifacts and release notes for every version.</li>
 <li><a href="https://github.com/neopen/story-shot-agent/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>: the original change record inside the repository.</li>

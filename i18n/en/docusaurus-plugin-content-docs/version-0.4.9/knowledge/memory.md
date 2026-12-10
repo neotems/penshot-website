@@ -9,7 +9,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 <blockquote>
 <p><strong>Scope</strong>: this page corresponds to the v0.4.9 source. The implementation lives in <code>knowledge/memory/</code>, configuration is injected through <code>MemoryConfig</code>, and the system is already wired into several workflow processing stages. Since 0.4.8 all three layers are unified under <code>BaseMemoryLayer</code>: key-based reads and writes, summary snapshot persistence, long-term memory capacity pruning and exact key hits are all connected; <code>EPHEMERAL</code> is still only a reserved enum value with no implementation.</p>
 </blockquote>
-<h2>Architecture and isolation</h2>
+
+## Architecture and isolation
+
 <p><code>MemoryManager</code> is a multi-script container that holds a <code>Dict[str, ScriptMemory]</code>; <code>ScriptMemory</code> is what actually holds the three layers of memory. The responsibility of <code>MemoryManager</code> is to route by <code>script_id</code> and to perform serialization and deserialization uniformly.</p>
 <p>Within one process, memories of different scripts are invisible to each other: Redis keys carry a session_id, and both the Chroma collection and the file paths carry the <code>script_id</code>. Whether short-term memory survives a restart depends on whether a persistence directory is configured and whether Redis is available.</p>
 <table>
@@ -150,7 +152,8 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
     style LongTerm fill:#e8f5e9
     style Access fill:#fce4ec</div>
 
-<h2>Short-term memory</h2>
+## Short-term memory
+
 <p>Short-term memory is a dual-track structure of "Redis first, in-memory degradation": in-process it maintains a sliding window with <code>deque(maxlen=20)</code>, while on the Redis side it stores sessions with <code>RedisChatMessageHistory</code> and <code>ttl=3600</code> seconds. The window is FIFO, not LRU; when the window is full, the oldest entry is pushed out from the head.</p>
 <p>The session_id is derived deterministically from <code>script_id</code> (<code>short_term_{script_id[2:]}</code>) and no longer mixes in a timestamp, so the same session can be hit after a restart; the full Redis key is the <code>message_store:</code> prefix plus that session_id.</p>
 
@@ -169,7 +172,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 <p>Whether or not Redis is available, <code>add()</code> always writes KV with <code>input_text</code> as the key first, guaranteeing that <code>MemoryManager.get()</code> can hit by key; the writes to the message window and the Redis session history are wrapped in the same <code>try</code> block, and failures only log an <code>error</code> without raising.</p>
 <p>The degradation decision only happens at instance construction. If Redis fails mid-run, the KV write for that interaction is still visible inside the process, but the message window and Redis session history are not persisted; subsequent writes keep failing until Redis recovers. There is currently no reconnect probe or compensation queue.</p>
 <p>Short-term memory also has no "clear on task completion" hook. Exit relies on only two mechanisms: the 20-entry cap of the <code>deque</code> and the 1-hour Redis TTL. The in-memory mode has no automatic expiration.</p>
-<h2>Mid-term memory</h2>
+
+## Mid-term memory
+
 <p>Mid-term memory uses an LLM for rolling summarization: each write hands "existing summary + new content" to the model for fusion and generates new summary text. <code>medium_term_max_tokens=500</code> is a nominal limit; in practice character truncation is the fallback: input is capped at <code>500*4=2000</code> characters and output at <code>500*2=1000</code> characters, with the excess truncated silently.</p>
 
 <div class="mermaid">flowchart TB
@@ -188,7 +193,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 <p>0.4.8 fixed the previous mismatch between read and write file names: persistence and loading both use <code>medium_summary.json</code>, and the written content includes the overall summary, stage summaries, the KV sidecar and the update time. After a process restart, <code>_load_from_file()</code> restores the stage summaries and KV; while the session history is still empty, <code>get_summary()</code> falls back to the <code>_restored_summary</code> recovered from disk, so historical summaries are no longer lost.</p>
 <p>The workflow also writes another kind of mid-term data: after each stage completes, <code>WorkflowMemory.after_stage_completion()</code> extracts statistics such as scene count, character count, issue count and repair parameters and generates a timestamped stage summary; numeric fields get avg / min / max / count, and <code>completeness_score</code> gets an improving / declining / stable trend verdict. At most 20 statistics summaries are retained on write.</p>
 <p>Character-to-token conversion assumes "4 characters ≈ 1 token", which systematically underestimates the token count for Chinese. Compression still happens functionally, but the "500 tokens" semantics in the configuration are not precise for Chinese content.</p>
-<h2>Long-term memory</h2>
+
+## Long-term memory
+
 <p>Long-term memory uses Chroma with the collection <code>script_{script_id}_memory</code> and the persistence directory <code>data/memory/{script_id}/</code>. On write, <code>tags</code> / <code>category</code> are concatenated into the body before indexing so that metadata participates in semantic recall; retrieval uses <code>similarity_search_with_score</code> to take the top <code>k=3</code> entries.</p>
 <p>The vector store is initialized asynchronously in a background thread pool; if a business request arrives first, <code>_ensure_vectorstore()</code> waits for initialization to finish, avoiding blocking during construction. In addition to vector retrieval, the long-term layer maintains the <code>long_term_kv.json</code> sidecar: writes store KV by key first and then write to the vector store, so a vector store failure does not affect exact key hits.</p>
 
@@ -212,7 +219,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 <p>An empty vector store is therefore not an anomaly: when the collection has zero documents, semantic retrieval quietly returns zero results, but the existing KV sidecar can still be hit by key; logic that relies solely on historical experience for enhancement silently degrades to "no experience available".</p>
 <p>There is another class of long-term entries written by the template manager: prompts that passed the quality audit are serialized and saved under the key <code>successful_prompt_patterns</code>, deduplicated by hash, with the 200 most recent retained. They only serve the prompt conversion node as a historical reference, and <code>history_hint</code> takes the first 100 characters of the first entry; these entries are not fed back into the template vector index, and template recall still follows the template library.</p>
 <p>Two constraints must be verified: queries and writes must use the same embedding model and dimensions, because changing the model is changing the yardstick; when <code>MemoryConfig.embeddings</code> is not provided explicitly, the shared embedding factory is reused, avoiding initialization of a second, unrelated model.</p>
-<h2>Write dispatch</h2>
+
+## Write dispatch
+
 <p><code>ScriptMemory.add(input_text, output_text, level, metadata)</code> means one interaction, not a key-value write. All entries are written to short-term memory first, then routed by level or importance:</p>
 <ul>
 <li><code>level=MEDIUM_TERM</code>: also write into the mid-term summary chain.</li>
@@ -237,7 +246,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 
 <p><code>add_stage()</code> takes another path: stage content is written to mid-term; when <code>metadata.important</code> is true and the long-term layer is available, it likewise writes the long-term KV first and then the vector store. There is no automatic "mid-term → long-term" promotion; entering long-term memory requires the caller to pass <code>level=LONG_TERM</code> explicitly or to mark it through <code>add_stage</code>.</p>
 <p>The 80% watermark check has no "already compressed" marker: once the window reaches 16 entries, every <code>add()</code> triggers another summary LLM call, and near full capacity the 5 most recent entries fetched each time overlap heavily. This is extra call overhead in the current implementation.</p>
-<h2>Recall assembly</h2>
+
+## Recall assembly
+
 <p><code>recall(query, level=None, k=3)</code> returns a <code>MemoryContext</code>, and all three layers first try an exact key hit before falling back to semantic or window results:</p>
 <ul>
 <li>Short-term: take the most recent <code>k</code> entries first; when <code>query</code> hits the content, output or metadata key, the matching entry is returned first.</li>
@@ -259,7 +270,9 @@ keywords: ["memory system","short-term memory","mid-term memory","long-term memo
 
 <p><code>to_prompt(max_tokens=2000)</code> concatenates "recent dialogue / historical summary / related experience" in order. Short-term takes at most 10 entries, truncating any entry over 500 characters; long-term takes at most 5 entries, truncating any entry over 800 characters. The overall estimate assumes 1 token ≈ 2 characters; when the budget is exceeded it falls back to the most recent period or newline and appends <code>[上下文已截断]</code>.</p>
 <p>There is no weighted fusion of 0.6 / 0.3 / 0.1 here, and no <code>MemoryFusion</code> class. Trade-offs across the three layers happen in only two places: the formatting limits of <code>to_prompt()</code> and the <code>level</code> passed by the caller. <code>MemoryManager.get()</code> does not go through <code>recall()</code>; it reads the KV of the corresponding layer directly by <code>level</code>: a hit returns the deserialized value, a miss returns the default; <code>get_list</code> / <code>count</code> / <code>exists</code> work the same way.</p>
-<h2>Degradation and limits</h2>
+
+## Degradation and limits
+
 <table>
 <thead>
 <tr>

@@ -9,7 +9,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 <blockquote>
 <p><strong>Fact boundary</strong>: this page corresponds to the v0.4.9 source. The three memory layers are covered in <a href="/docs/knowledge/memory">Memory System</a>; the consistency contract and repair loop are covered in <a href="/docs/core-design/consistency">Consistency Strategy</a>; node-level inputs and outputs are covered in <a href="/docs/core-design/nodes">Workflow Nodes</a>.</p>
 </blockquote>
-<h2>Module breakdown</h2>
+
+## Module breakdown
+
 <table>
 <thead>
 <tr>
@@ -61,7 +63,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 </tr>
 </tbody>
 </table>
-<h2>LLM clients</h2>
+
+## LLM clients
+
 <p>All clients inherit from <code>BaseClient</code> and only implement <code>llm_model()</code> and <code>llm_embed()</code>. Upper-layer agents depend on LangChain's <code>BaseLanguageModel</code> / <code>Embeddings</code> abstractions and are unaware of vendor differences. Configuration has two levels: config files and environment variables supply defaults, while code parameters override them in real time.</p>
 <table>
 <thead>
@@ -90,7 +94,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 </tbody>
 </table>
 <p>The vendor is detected by domain in <code>detect_ai_provider_by_url()</code>: <code>openai.com</code> → OpenAI, <code>aliyuncs.com</code> → Qwen, <code>deepseek.com</code> → DeepSeek, everything else falls back to Ollama. Adding a vendor only requires registering it in <code>CLIENT_REGISTRY</code>; node code does not need to change.</p>
-<h3>Degradation chain</h3>
+
+### Degradation chain
+
 <p>In PenShot the LLM is an enhancement rather than a requirement. The factory tries three levels: "default config → fallback config → return <code>None</code>". After receiving <code>None</code>, the upper layer switches to the rule engine path — for example video splitting degrades to rule-based splitting — so a task never fails as a whole just because the AI service is unavailable.</p>
 
 <div class="mermaid">flowchart TB
@@ -105,15 +111,21 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 
 <p>Degradation only writes an <code>error</code> log; it does not retry or abort. The cost is a lower quality ceiling on the rule path, and callers have to monitor degradation events themselves.</p>
 <p>Configuration precedence is: explicit code parameters &gt; environment variables &gt; config file defaults. Model name, temperature, timeout and retry count can all be overridden per call; keys are read only from config or the environment. When switching vendors, at minimum verify how <code>max_tokens</code> is counted, the embedding dimensions and structured-output support, otherwise you end up with "the config did not change, but the behavior did".</p>
-<h3>Known side effects</h3>
+
+### Known side effects
+
 <ul>
 <li>The OpenAI / Qwen clients write to <code>os.environ</code> (<code>OPENAI_API_KEY</code>, <code>DASHSCOPE_API_KEY</code>) at construction time; multiple instances in the same process overwrite each other.</li>
 <li>"max tokens" is not consistent in meaning: Ollama's <code>num_predict</code> counts generated tokens, and the code multiplies by 4 for headroom; Qwen's <code>temperature</code> / <code>timeout</code> can only be passed through <code>model_kwargs</code>.</li>
 <li><code>LLMBaseConfig.seed</code> is only passed down by the Ollama client; OpenAI / Qwen do not accept this parameter.</li>
 </ul>
-<h2>Prompt management</h2>
+
+## Prompt management
+
 <p>Prompts are maintained as YAML under the directory layout <code>prompts/{version}/{language}/</code>, with one or more template keys per agent. Switching version or language means switching directories, which makes parallel debugging and canary releases easy.</p>
-<h3>Template structure</h3>
+
+### Template structure
+
 <p>Each file records <code>version</code> and <code>changelog</code> at the top, and the body is split into <code>system</code> / <code>user</code> parts. Taking <code>shot_segmenter</code> (version 1.3) as an example, the user template contains the following placeholders:</p>
 <table>
 <thead>
@@ -152,7 +164,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 </tbody>
 </table>
 <p>Templates are organized as "rule constraints + splitting rules + shot continuity + transitions + confidence + one-shot examples", and require returning valid JSON directly. Dialogue completeness is stressed repeatedly, because omitting lines directly breaks the narrative.</p>
-<h3>Loading and matching</h3>
+
+### Loading and matching
+
 <p><code>PromptManager</code> (<code>prompt_load_manager.py</code>) handles loading and caching. On the first call to <code>get_all_prompts()</code> it walks every YAML file in the directory, and the <code>_all_prompts_loaded</code> flag guarantees the full load happens only once; the cache holds up to 1024 entries and keeps the newest ones once exceeded.</p>
 
 <div class="mermaid">flowchart LR
@@ -169,9 +183,13 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 
 <p>The matching order is "cache → key name → <code>name</code> field → strip the <code>_prompt</code> suffix". The docstring lists five strategies, but the path actually implemented is the one above. There is one other historical leftover: in <code>get_all_prompts()</code> the <code>elif isinstance(data, dict)</code> branch that handles the old format is unreachable, because the preceding <code>if</code> already captures every dict. Neither affects the main flow.</p>
 <p>Templates are isolated by <code>version + language</code> directories, so upgrading prompts needs no code change and rolling back just means switching back to the old directory. The cache is per process, so multi-process deployments each keep their own copy; after a template file is updated, the process must be restarted or the manager rebuilt before the change takes effect.</p>
-<h3>Template recall</h3>
+
+### Template recall
+
 <p>The conversion stage also recalls historical successful templates by <code>script_id</code>: the default similarity threshold is 0.80, <code>top_k=2</code>, and at most 6 entries are injected per call; when local hits are insufficient it can recall templates from other scripts in read-only mode (<code>include_global=true</code>), but never writes to their index. Legacy templates from older versions were marked <code>legacy</code> in 0.4.4 and excluded from recall; after upgrading, you can migrate existing data with <code>scripts/migrate_prompt_templates_044.py</code>, which runs as a dry run by default and only writes with <code>--apply</code>.</p>
-<h2>Asset pipeline</h2>
+
+## Asset pipeline
+
 <p>Asset generation promotes "characters, props and scenes" from prompt descriptions into explicit objects that can be backfilled. The default configuration is <code>image.default.enabled=false</code>, so the node only produces an <code>asset_plan</code> and calls no image-generation API.</p>
 
 <div class="mermaid">flowchart LR
@@ -196,7 +214,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 </tbody>
 </table>
 <p>Character assets generate three views by default — <code>front</code>, <code>side</code> and <code>back</code>; the manifest looks up bindings by canonical <code>asset_id</code>, preferring the <code>asset_id_map</code> rename mapping. An asset generation failure does not block the main chain: the report records <code>failed</code>, the affected fragment keeps using its text description, and the quality review raises an asset-usage warning.</p>
-<h2>Model routing</h2>
+
+## Model routing
+
 <p>The routing layer separates "writing prompts" from "choosing a model". The capability registry statically declares each video model's duration ceiling, image-to-video support, camera control and consistency scores; routing rules in <code>settings.yaml</code> match by priority and output a <code>RoutePlan</code> plus a per-fragment <code>AdaptedPromptPackage</code>.</p>
 <table>
 <thead>
@@ -213,7 +233,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
 <p>There are five default rules, in descending priority: <code>critical_text</code> (the first frame must present readable text) → <code>high_consistency</code> (high character consistency requirement) → <code>complex_motion</code> (complex motion) → <code>anime_style</code> (anime style) → <code>cinematic_long_take</code> (cinematic look and duration ≥ 8 seconds). When no rule matches, <code>routing.default_model</code> is used, which defaults to <code>kling_3</code>.</p>
 <p>Image-to-video is two-stage: <code>first_frame_builder</code> first generates a static first-frame prompt, which the video model then animates. A first-frame prompt must not mix in motion sequences, and Gate 1 checks for staticness; the <code>critical_text</code> route additionally requires the first frame to clearly present readable text. Gate 1 only writes back <code>warnings</code> and never blocks the output; <code>blocked_fragments</code> records fragments that still cannot satisfy capability constraints after routing, leaving them to downstream or human handling.</p>
 <p>A routing failure does not roll back already-generated prompts: <code>route_plan</code> is set to empty, the main chain continues through review and output, and the issue is kept as a warning. The adaptation layer may override fields such as duration, style and camera, but must not rewrite asset identity, so that backfilled characters stay consistent with the plan.</p>
-<h2>Call retry</h2>
+
+## Call retry
+
 <p>Agents call the model through <code>_call_llm_chat_with_retry()</code>: it assembles the system / user messages and hands them to <code>llm_chat_complete()</code>, which calls <code>llm.invoke()</code> and returns <code>response.content</code>. On exception it sleeps for 1 second (<code>sleep(1)</code>) and retries, with <code>max_retries=2</code> by default; if the last attempt also fails, the error is raised explicitly and left to the node layer and loop control.</p>
 
 <div class="mermaid">sequenceDiagram
@@ -228,7 +250,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
     A-&gt;&gt;A: At most 2 attempts, then raise</div>
 
 <p>The retry interval is hard-coded to 1 second and does not read the <code>retry_delay</code> configuration; it also does not distinguish retryable from non-retryable errors, so parameter-level 4xx errors are retried twice as well. This is a trade-off of latency for implementation simplicity.</p>
-<h2>Loop control</h2>
+
+## Loop control
+
 <p>A multi-stage workflow easily spins on a single node. PenShot guards against this with three counters: the hard limit accumulates per node and never resets; the soft limit increments only on <code>NEEDS_RETRY</code> and resets to zero on success; the global counter is shared by all nodes and acts as the last line of defense.</p>
 
 <div class="mermaid">graph TB
@@ -319,7 +343,9 @@ keywords: ["core implementation","LLM client","prompt management","asset generat
     ErrorHandling --&gt; [*]: Abort workflow</div>
 
 <p>When diagnosing bottlenecks, look at the soft limit first, because the hard limit and global counter only trigger when things are out of control; the soft limit reflects how often quality retries happen.</p>
-<h2>Task pool</h2>
+
+## Task pool
+
 <p>The access layers (REST, MCP, Python SDK) all enter the queue through <code>TaskFactory</code>; <code>AsyncTaskProcessor</code> schedules workers according to the concurrency level, and <code>TaskManager</code> handles state persistence.</p>
 
 <div class="mermaid">flowchart TB
@@ -415,7 +441,8 @@ status = agent.get_queue_status()
 agent.cancel_task(task_id)
 ```
 
-<h2>Quality checks</h2>
+## Quality checks
+
 <p>The rule-based review runs 11 checks on the prompt packages; all are deterministic and never call an LLM.</p>
 <table>
 <thead>
@@ -436,7 +463,9 @@ agent.cancel_task(task_id)
 </tbody>
 </table>
 <p>Status is decided by severity rules: any ERROR → <code>FAILED</code>, any CRITICAL → <code>CRITICAL_ISSUES</code>, two MAJOR or one MAJOR plus two MODERATE → <code>MAJOR_ISSUES</code>, any MODERATE → <code>MODERATE_ISSUES</code>, any WARNING or a check pass rate below 90% → <code>MINOR_ISSUES</code>, all clear → <code>PASSED</code>. The score is the check pass rate minus violation penalties (INFO 1%, WARNING 5%, MODERATE 15%, MAJOR 30%, CRITICAL 50%, ERROR 100%, capped by count with a floor of 0). When critical issues exist or major issues exceed 2, <code>needs_human_review</code> is set; repair parameters are written to <code>state.domain.repair_params</code> and consumed by the next conversion node. The continuity check provides six basic cross-checks and layers on contract anchors, cross-block transitions and style drift, routing repairs back to the source stage when problems appear; for the specific thresholds of review and guarding see <a href="/docs/core-design/consistency">Consistency Strategy</a>.</p>
-<h2>Context window</h2>
+
+## Context window
+
 <p>PenShot has no standalone <code>ContextWindowManager</code>, and performs no importance scoring or similarity deduplication. What is actually implemented is four deterministic rules:</p>
 <table>
 <thead>
@@ -489,7 +518,9 @@ agent.cancel_task(task_id)
 <p>Truncation uses character estimation rather than exact tokenization: all that is needed here is a safe upper bound that does not overflow the window, and introducing a tokenizer would add a dependency and computation to every assembly. The truncation point prefers to fall back to the nearest period or newline; if that would land beyond the last 30%, a hard cut is kept and a <code>[上下文已截断]</code> marker is appended.</p>
 <p>Character estimation is conservative for Chinese: one Chinese character usually accounts for more than one token, whereas the implementation converts two characters into one token, so the effective Chinese capacity of 2000 tokens may be lower than expected. When precise billing or hard rate limiting is needed, replace it with a tokenizer.</p>
 <p>Cross-scene consistency relies on the consistency contract and the <code>global_context</code> placeholder in prompts, rather than stuffing the entire script into every call. Long-script chunking happens at the scene and shot splitting stages: <code>shot_segmenter</code> processes scene by scene and <code>video_splitter</code> processes shot by shot, and each unit carries only its own scene information plus global constraints. Whole-script summary compression is future work; there is no implementation for it today.</p>
-<h2>Implementation boundaries</h2>
+
+## Implementation boundaries
+
 <table>
 <thead>
 <tr>

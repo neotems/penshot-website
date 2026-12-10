@@ -9,7 +9,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 <blockquote>
 <p><strong>事实边界</strong>：本页对应 v0.4.9 源码。三层记忆见 <a href="/docs/knowledge/memory">记忆系统</a>；一致性契约与修复回路见 <a href="/docs/core-design/consistency">一致性策略</a>；节点级输入输出见 <a href="/docs/core-design/nodes">工作流节点</a>。</p>
 </blockquote>
-<h2>模块划分</h2>
+
+## 模块划分
+
 <table>
 <thead>
 <tr>
@@ -61,7 +63,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 </tr>
 </tbody>
 </table>
-<h2>LLM 客户端</h2>
+
+## LLM 客户端
+
 <p>所有客户端继承 <code>BaseClient</code>，只实现 <code>llm_model()</code> 与 <code>llm_embed()</code>。上层智能体依赖 LangChain 的 <code>BaseLanguageModel</code> / <code>Embeddings</code> 抽象，不感知厂商差异。配置分两级：配置文件与环境变量提供默认值，代码参数实时覆盖。</p>
 <table>
 <thead>
@@ -90,7 +94,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 </tbody>
 </table>
 <p>厂商由 <code>detect_ai_provider_by_url()</code> 按域名探测：<code>openai.com</code> → OpenAI，<code>aliyuncs.com</code> → Qwen，<code>deepseek.com</code> → DeepSeek，其余兜底 Ollama。新增厂商只需注册到 <code>CLIENT_REGISTRY</code>，不必改动节点代码。</p>
-<h3>降级链</h3>
+
+### 降级链
+
 <p>LLM 在 PenShot 中是增强项而非必需项。工厂按“默认配置 → fallback 备用配置 → 返回 <code>None</code>”三级尝试；上层拿到 <code>None</code> 后转入规则引擎路径，例如视频切分降级为规则切分，任务不会因 AI 服务不可用而整体失败。</p>
 
 <div class="mermaid">flowchart TB
@@ -105,15 +111,21 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 
 <p>降级只写 <code>error</code> 日志，不重试、不中断。代价是规则路径的输出质量上限较低，且调用方需要自行监控降级事件。</p>
 <p>配置优先级为：代码显式参数 &gt; 环境变量 &gt; 配置文件默认值。模型名、温度、超时与重试次数都可按调用覆盖，密钥只从配置或环境读取。切换厂商时至少要核对 <code>max_tokens</code> 的计量口径、嵌入维度与结构化输出支持，否则会出现“配置没变、行为变了”。</p>
-<h3>已知副作用</h3>
+
+### 已知副作用
+
 <ul>
 <li>OpenAI / Qwen 客户端在构造时写入 <code>os.environ</code>（<code>OPENAI_API_KEY</code>、<code>DASHSCOPE_API_KEY</code>），同进程多实例会互相覆盖。</li>
 <li>“max tokens”语义不一致：Ollama 的 <code>num_predict</code> 按生成 token 计数，代码乘 4 留余量；Qwen 的 <code>temperature</code> / <code>timeout</code> 只能经 <code>model_kwargs</code> 传入。</li>
 <li><code>LLMBaseConfig.seed</code> 仅 Ollama 客户端向下传递；OpenAI / Qwen 不接收该参数。</li>
 </ul>
-<h2>提示词管理</h2>
+
+## 提示词管理
+
 <p>提示词以 YAML 维护，目录结构为 <code>prompts/{version}/{language}/</code>，每个智能体一个或多个模板键。切换版本或语言即切换目录，便于并行调试与灰度。</p>
-<h3>模板结构</h3>
+
+### 模板结构
+
 <p>文件顶部记录 <code>version</code> 与 <code>changelog</code>，正文按 <code>system</code> / <code>user</code> 拆分。以 <code>shot_segmenter</code>（version 1.3）为例，用户模板包含以下占位符：</p>
 <table>
 <thead>
@@ -152,7 +164,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 </tbody>
 </table>
 <p>模板用“规则约束 + 拆分规则 + 镜头衔接 + 转场 + 置信度 + one-shot 示例”组织，并要求直接返回合法 JSON。台词完整性被反复强调，因为省略台词会直接破坏叙事。</p>
-<h3>加载与匹配</h3>
+
+### 加载与匹配
+
 <p><code>PromptManager</code>（<code>prompt_load_manager.py</code>）负责加载与缓存。首次调用 <code>get_all_prompts()</code> 时遍历目录下全部 YAML，用 <code>_all_prompts_loaded</code> 标志位保证只全量加载一次；缓存上限 1024 条，超出后保留最新部分。</p>
 
 <div class="mermaid">flowchart LR
@@ -169,9 +183,13 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 
 <p>匹配顺序为“缓存 → 键名 → <code>name</code> 字段 → 去 <code>_prompt</code> 后缀”。docstring 列出了五条策略，实现层实际落地的是上述路径。另有一处历史残留：<code>get_all_prompts()</code> 中处理旧格式的 <code>elif isinstance(data, dict)</code> 分支不可达，因为前一个 <code>if</code> 已捕获所有字典。两者都不影响主流程。</p>
 <p>模板按 <code>version + language</code> 目录隔离，升级提示词不需要改代码，回滚只需切回旧目录。缓存以进程为界，多进程部署各自维护一份；模板文件更新后需要重启进程或重建管理器才会生效。</p>
-<h3>模板召回</h3>
+
+### 模板召回
+
 <p>转换阶段还会按 <code>script_id</code> 召回历史成功模板：默认相似度阈值 0.80、<code>top_k=2</code>、单次最多注入 6 条；本地命中不足时可只读召回其他剧本的模板（<code>include_global=true</code>），但不会写入对方索引。旧版缺陷模板在 0.4.4 中标记为 <code>legacy</code> 并排除在召回之外；升级后可用 <code>scripts/migrate_prompt_templates_044.py</code> 迁移存量数据，默认 dry-run，<code>--apply</code> 才写入。</p>
-<h2>资产管线</h2>
+
+## 资产管线
+
 <p>资产生成把“角色、道具、场景”从提示词描述提升为可回填的显式对象。默认配置 <code>image.default.enabled=false</code>，节点只产出 <code>asset_plan</code>，不调用任何生图接口。</p>
 
 <div class="mermaid">flowchart LR
@@ -196,7 +214,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 </tbody>
 </table>
 <p>角色资产默认生成 <code>front</code>、<code>side</code>、<code>back</code> 三个视角；清单按规范 <code>asset_id</code> 查找绑定，优先走 <code>asset_id_map</code> 改名映射。资产生成失败不阻断主链：报告记录 <code>failed</code>，对应片段继续使用文本描述，质量审查会给出资产使用告警。</p>
-<h2>模型路由</h2>
+
+## 模型路由
+
 <p>路由层把“写提示词”和“选模型”分开。能力注册表静态声明每个视频模型的时长上限、是否支持图生视频、镜头控制与一致性评分；路由规则在 <code>settings.yaml</code> 中按优先级匹配，输出 <code>RoutePlan</code> 与逐片段的 <code>AdaptedPromptPackage</code>。</p>
 <table>
 <thead>
@@ -213,7 +233,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
 <p>默认规则五条，按优先级从高到低：<code>critical_text</code>（首帧需呈现可读文字）→ <code>high_consistency</code>（角色一致性要求高）→ <code>complex_motion</code>（复杂运动）→ <code>anime_style</code>（动画风格）→ <code>cinematic_long_take</code>（电影感且时长 ≥8 秒）。未命中任一规则时使用 <code>routing.default_model</code>，默认 <code>kling_3</code>。</p>
 <p>图生视频为两阶段：先用 <code>first_frame_builder</code> 生成静态首帧提示词，再由视频模型驱动。首帧提示词不得混入动作序列，Gate 1 会检查静态性；<code>critical_text</code> 路由还要求首帧明确呈现可读文字。Gate 1 只回写 <code>warnings</code>，不阻断输出；<code>blocked_fragments</code> 则记录路由后仍无法满足能力约束的片段，交给下游或人工处理。</p>
 <p>路由失败不回滚已生成的提示词：<code>route_plan</code> 置空，主链继续走审查与输出，问题以告警形式保留。适配层允许覆盖时长、风格、镜头等字段，但不允许改写资产身份，避免回填后的角色与计划脱节。</p>
-<h2>调用重试</h2>
+
+## 调用重试
+
 <p>智能体通过 <code>_call_llm_chat_with_retry()</code> 调用模型：组装 system / user 两条消息，交给 <code>llm_chat_complete()</code>，后者调用 <code>llm.invoke()</code> 并返回 <code>response.content</code>。异常时 <code>sleep(1)</code> 后重试，默认 <code>max_retries=2</code>；最后一次仍失败则显式上抛，交给节点层与循环控制处理。</p>
 
 <div class="mermaid">sequenceDiagram
@@ -228,7 +250,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
     A-&gt;&gt;A: 最多 2 次，仍失败上抛</div>
 
 <p>重试间隔写死为 1 秒，没有读取 <code>retry_delay</code> 配置；也没有区分可重试与不可重试错误，参数类 4xx 同样会重试两次。这是以延迟换实现简单的取舍。</p>
-<h2>循环控制</h2>
+
+## 循环控制
+
 <p>多阶段工作流容易在单节点自旋。PenShot 用三套计数器兜底：硬限制按节点累计、永不重置；软限制只在 <code>NEEDS_RETRY</code> 时累加、成功即归零；全局计数所有节点共享，作为最后防线。</p>
 
 <div class="mermaid">graph TB
@@ -319,7 +343,9 @@ keywords: ["核心实现","LLM 客户端","提示词管理","资产生成","模�
     错误处理 --&gt; [*]: 中止流程</div>
 
 <p>排查瓶颈时应优先看软限制，因为硬限制与全局计数只在失控时触发；软限制反映的是质量重试频率。</p>
-<h2>任务池</h2>
+
+## 任务池
+
 <p>接入层（REST、MCP、Python SDK）统一经 <code>TaskFactory</code> 进入队列，<code>AsyncTaskProcessor</code> 按并发度调度 Worker，<code>TaskManager</code> 负责状态持久化。</p>
 
 <div class="mermaid">flowchart TB
@@ -415,7 +441,8 @@ status = agent.get_queue_status()
 agent.cancel_task(task_id)
 ```
 
-<h2>质量检查</h2>
+## 质量检查
+
 <p>规则版审查在提示词包上执行 11 项检查，全部为确定性判定，不调用 LLM。</p>
 <table>
 <thead>
@@ -436,7 +463,9 @@ agent.cancel_task(task_id)
 </tbody>
 </table>
 <p>状态按严重度规则判定：有 ERROR → <code>FAILED</code>，有 CRITICAL → <code>CRITICAL_ISSUES</code>，两个 MAJOR 或一个 MAJOR 加两个 MODERATE → <code>MAJOR_ISSUES</code>，有 MODERATE → <code>MODERATE_ISSUES</code>，有 WARNING 或检查通过率低于 90% → <code>MINOR_ISSUES</code>，全清 → <code>PASSED</code>。评分为检查通过率减去违规扣分（INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100%，按数量封顶，下限 0）。存在 critical 或 major 超过 2 条时置 <code>needs_human_review</code>；修复参数写入 <code>state.domain.repair_params</code>，由下一轮转换节点消费。连续性检查提供六项基础交叉校验，并叠加契约锚点、跨块过渡与风格漂移，在问题出现时按来源阶段路由修复；审查与守护的具体阈值见 <a href="/docs/core-design/consistency">一致性策略</a>。</p>
-<h2>上下文窗口</h2>
+
+## 上下文窗口
+
 <p>PenShot 没有独立的 <code>ContextWindowManager</code>，也不做重要度评分或相似度去重。实际落地的是四条确定性规则：</p>
 <table>
 <thead>
@@ -489,7 +518,9 @@ agent.cancel_task(task_id)
 <p>截断用字符估算而非精确分词：这里只需要一个不超窗的安全上界，引入分词器会给每次组装增加依赖与计算。截断点优先回退到最近的句号或换行，若落在后 30% 之外则保持硬截断，并追加 <code>[上下文已截断]</code> 标记。</p>
 <p>字符估算对中文偏保守：一个汉字通常折合一个以上 token，而实现按两个字符折一个 token，因此 2000 token 的实际中文容量可能低于预期。需要精确计费或硬限流时应替换为分词器。</p>
 <p>跨场景一致性靠一致性契约与提示词的 <code>global_context</code> 占位符，而不是把完整剧本塞进每次调用。长剧本的分块发生在场景与镜头拆分阶段：<code>shot_segmenter</code> 逐场景处理，<code>video_splitter</code> 逐镜头处理，每个单元只携带本场景信息与全局约束。全剧摘要压缩属于后续方向，当前没有对应实现。</p>
-<h2>实现边界</h2>
+
+## 实现边界
+
 <table>
 <thead>
 <tr>

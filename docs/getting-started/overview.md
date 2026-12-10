@@ -7,12 +7,13 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 
 <p>PenShot（<code>story-shot-agent</code>）是一个基于 LangGraph 的开源剧本分镜智能体：输入任意长度的剧本，输出可直接交给 Sora、Runway、Veo、可灵等视频模型逐段生成的分镜提示词包，并附带资产计划与模型路由结果。当前版本 <strong>v0.4.9</strong>。</p>
 
-<h2>功能定位</h2>
+## 功能定位
+
 <p>主流视频模型单次通常只能生成 5–10 秒画面，更长的成片需要先拆分剧本、逐段生成再拼接。PenShot 处理其中最容易出错的一步：把剧本拆成符合时长限制的片段，并让片段之间在角色、场景、道具和动作上保持衔接。</p>
 <p>输入可以是自然语言剧本、标准剧本或已有分镜文本；输出是片段序列、每个片段的中英双语正向提示词与负向提示词、按能力匹配的模型路由结果，以及角色三视图 / 道具静帧 / 场景锚点的资产计划。视频生成、拼接与口型对齐由下游工具完成。典型用途包括短视频批量分镜、影视预可视化与游戏过场动画原型。</p>
 <p>模型适配分两层：<code>VideoModelType</code> 枚举覆盖 Runway Gen-2、Sora、Veo、Pika、Midjourney、Stable、DALL·E 等 8 种基础模型；v0.4.3 起的模型能力注册表进一步收录 <code>runway_gen4</code>、<code>kling_3</code>、<code>luma_dream</code>、<code>sora_2</code>、<code>pika_2</code>，记录时长上限、是否支持图生视频、镜头控制、一致性与风格倾向。<code>AudioModelType</code> 覆盖 XTTSv2、AudioLDM_3、Bark、ElevenLabs、Azure TTS、OpenAI TTS，共 6 种。</p>
 
-<h2>八阶段工作流</h2>
+## 八阶段工作流
 
 <div class="mermaid">flowchart LR
     subgraph Input["输入层"]
@@ -101,7 +102,8 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 </tbody>
 </table>
 
-<h2>核心能力</h2>
+## 核心能力
+
 <table>
 <thead>
 <tr>
@@ -153,7 +155,8 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 </tbody>
 </table>
 
-<h2>输出形态</h2>
+## 输出形态
+
 <p>任务结果顶层为 <code>task_id</code>、<code>status</code>、<code>success</code> 与 <code>data</code>；<code>data</code> 下除 <code>instructions</code> 外，还包含 <code>asset_plan</code>、<code>asset_manifest</code>、<code>asset_generation</code>、<code>audit_report</code>、<code>consistency_contract</code>、<code>continuity_issues</code>、<code>warnings</code> 与 <code>metadata.quality_gate</code>。每个片段自带模型与风格字段，可独立投喂下游生成服务。</p>
 
 ```json
@@ -204,7 +207,8 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 
 <p><code>project_info</code> 汇总片段数与总时长；<code>route_plan</code> 记录每个片段的目标模型、路由模式与被阻塞片段；<code>asset_plan</code> 是声明式生图指令，<code>asset_manifest</code> 是下游回填后的绑定结果。<code>prompt</code> 为英文描述加中文对照；<code>negative_prompt</code> 排除卡通、畸变手部、水印等常见瑕疵；<code>audio_prompt</code> 用 <code>voice_type</code> 区分旁白与角色台词，并以 <code>previous_audio_id</code> 串联上下文。样例落盘文件的字段名为 <code>audio_prompt</code>，当前 <code>AIVideoPrompt</code> 模型的字段名为 <code>audio</code>，写解析代码时以模型定义为准。</p>
 
-<h2>接入方式</h2>
+## 接入方式
+
 <table>
 <thead>
 <tr>
@@ -243,7 +247,8 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 </table>
 <p>上述入口共用同一套任务池与工作流，任务状态与结果一致。接入细节见 <a href="/docs/integrations/integration">集成指南</a> 与 <a href="/docs/integrations/mcp">MCP 服务</a>，容器部署见 <a href="/docs/getting-started/docker">Docker 部署</a>。</p>
 
-<h2>当前边界</h2>
+## 当前边界
+
 <table>
 <thead>
 <tr>
@@ -284,7 +289,8 @@ keywords: ["PenShot","项目概览","剧本分镜智能体","LangGraph","多智�
 </table>
 <p>这些边界不影响“剧本 → 分镜提示词”主链路的可用性，但属于生产选型前应评估的部分。</p>
 
-<h2>下一步</h2>
+## 下一步
+
 <ul>
 <li><a href="/docs/getting-started/quick-start">快速开始</a>：安装、配置并跑通第一个任务。</li>
 <li><a href="/docs/core-design/architecture">技术架构</a>：十二个注册节点、八态决策路由与循环防护。</li>

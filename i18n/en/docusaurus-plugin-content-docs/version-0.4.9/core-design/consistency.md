@@ -9,7 +9,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>All of these channels operate inside the main chain without introducing extra generative models: the contract, anchors, and notes are structured pass-through data, rule checks are deterministic judgments, style drift is estimated via keyword overlap, and retrieval only reads an existing vector store. The marginal cost of consistency assurance is therefore mainly prompt length rather than additional inference calls.</p>
 
-<h2>Strategy Composition</h2>
+## Strategy Composition
+
 <table>
 <thead>
 <tr>
@@ -110,7 +111,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
     Parse --&gt; Assets --&gt; Split --&gt; Convert --&gt; Route --&gt; Audit --&gt; Continuity</div>
 
 
-<h2>Global Consistency Contract</h2>
+## Global Consistency Contract
+
 <p>While extracting the script, the parsing node also builds a <code>GlobalConsistencyContract</code> and attaches it to <code>state.domain.contract</code>; downstream stages only read or append to it and never roll back confirmed facts.</p>
 
 <table>
@@ -157,7 +159,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>Appearance anchors follow “first value wins”: the first value that appears for a field is locked, and later descriptions only fill in missing fields without overriding confirmed values, ensuring the anchor stays identical across all fragments. Clothing changes do not overwrite identity traits but instead go into the character's <code>outfit_sequence</code>.</p>
 
-<h2>Asset Anchors and Backfill</h2>
+## Asset Anchors and Backfill
+
 <p>The asset plan converts the characters, props, and scenes in the contract into reusable visual anchors, and by default only declares specifications; after downstream backfills real references through <code>asset_manifest</code>, the routing node attaches the first-frame asset to the fragment.</p>
 
 <table>
@@ -195,7 +198,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>For how the asset plan is handed off downstream and how real references are backfilled, see <a href="/docs/advanced/asset-handoff">Asset Plan and Handoff</a>; for first-frame references and scene anchoring rules, see <a href="/docs/advanced/first-frame">First Frame and Image-to-Video</a>; for model selection, see <a href="/docs/advanced/model-routing">Model Routing</a>.</p>
 
-<h2>Global Metadata and Continuity Anchors</h2>
+## Global Metadata and Continuity Anchors
+
 <p>The parsing node extracts <code>global_metadata</code> from the whole script; it is the source of truth for cross-scene consistency, and downstream stages read it without modifying it.</p>
 
 <table>
@@ -261,7 +265,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 </tbody>
 </table>
 
-<h2>Prompt Constraints</h2>
+## Prompt Constraints
+
 <p>The conversion node injects four blocks of context into each fragment prompt, all sourced from <code>global_metadata</code> and the fragment's <code>continuity_notes</code>.</p>
 
 <table>
@@ -293,7 +298,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>The four blocks are placed into the 【Whole-script Context】 section of the template, and the generation instructions append 【Important Constraints】: character appearance, props, and scenes must stay consistent with the context. When they conflict, the context wins rather than the model's free improvisation. Scene filtering relies on <code>appears_in</code>; when that field is missing or nothing matches, the section falls back to the full list—better to provide more context than to omit a constraint.</p>
 
-<h2>Six Base Checks</h2>
+## Six Base Checks
+
 <p>The continuity guardian node first runs six checks driven mainly by keywords and numeric rules and does not call the LLM; contract-level checks are layered on top.</p>
 
 <table>
@@ -342,7 +348,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>False-positive boundaries: the word-list approach is insensitive to near-synonyms and implied actions; “turn head” is not in the action word list; when storyboard or fragment data is missing, the corresponding check is skipped entirely. The action, prop, and scene-frequency checks are marked <code>auto_fixable=False</code>, avoiding wasted re-runs of shot segmentation to “fix” a heuristic verdict.</p>
 
-<h2>Contract-level Checks and Snapshots</h2>
+## Contract-level Checks and Snapshots
+
 <p>The main-chain entry point is <code>check_with_contract(context, contract)</code>: it first runs the six base checks, then layers contract validation, structured anchors, and cross-chunk validation, and finally the workflow appends style drift detection and records a state snapshot.</p>
 
 <table>
@@ -382,7 +389,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>Anchors and snapshots are used only for validation and observation: snapshots do not drive state rollback, and contract conflicts do not rewrite confirmed script facts but instead become repair parameters or human tasks. The style profile is preferentially taken from the contract's <code>style_anchor</code>; when missing, it is inferred by type or retrieved from the knowledge base.</p>
 
-<h2>Repair Loop</h2>
+## Repair Loop
+
 <p>Both the quality audit and the continuity guardian convert issues into repair parameters, but their backflow paths differ: the audit always returns to the conversion node, while continuity returns to parsing, segmentation, splitting, or conversion depending on the issue source.</p>
 
 
@@ -411,7 +419,8 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>Repair conclusions are verifiable: <code>repair_issue_count</code> and <code>repair_action_count</code> are reported separately, and only repair actions that were actually executed update <code>post_repair_score</code> through rule re-checks, otherwise it stays equal to the detection score; <code>repair_status</code> takes <code>repaired</code> / <code>partial</code> / <code>manual_required</code> / <code>no_action_taken</code>, with an aggregation priority of “no action &gt; manual &gt; partial/completed”. Issues without an automatic strategy enter <code>requires_manual_fix</code> and no longer repeatedly trigger the repair loop; an item that has an automatic strategy but produced zero actions is honestly marked as no action taken.</p>
 
-<h2>RAG Template Recall</h2>
+## RAG Template Recall
+
 <p>The prompt template library retrieves successful cases by similarity for the conversion node to reference; by default it queries the current script first and, while quota remains, falls back read-only to active templates from other scripts.</p>
 
 <table>
@@ -450,14 +459,16 @@ keywords: ["consistency strategy","consistency contract","character consistency"
 
 <p>Cross-script recall is read-only: templates from other scripts are never written back into the current script, nor is their audit status modified. When the vector store is empty, the index is unavailable, or retrieval throws an error, an empty result is returned and the main flow is not blocked. For the detailed construction flow, see <a href="/docs/knowledge/rag-knowledge-base">RAG Knowledge Base</a>.</p>
 
-<h2>Fixed Video Seed</h2>
+## Fixed Video Seed
+
 <p>Since 0.4.8, video prompts carry a <code>seed</code> field. Before output, the conversion node calls <code>_apply_video_seed</code> to complete the same value for every fragment that does not yet have a seed: when <code>ShotConfig.video_seed</code> is explicitly configured, it takes precedence; otherwise a SHA-256 hash is computed over the parsed script with <code>metadata</code> / <code>stats</code> removed, the first 8 hexadecimal digits are taken and constrained to below 2^31-1, ensuring the same seed for the same script across repeated runs.</p>
 
 <p><code>global_settings</code> still contains only <code>style_consistency</code> and <code>use_common_negative_prompt</code>; the seed is not written there but lands per fragment in <code>AIVideoPrompt.seed</code>, and the model adapter passes it through to downstream parameters (each model's parameter bundle in <code>model_adapter</code> carries <code>seed</code>). The <code>consistency.seed</code> in asset specifications is an independent suggested value used for static asset generation.</p>
 
 <p>A fixed seed only stabilizes randomness within the same script; carrying the same value across tasks can only reproduce the visual style and cannot guarantee correct content. If the execution layer needs reproducibility, it should record the seed actually used along with the model version.</p>
 
-<h2>Current Limitations</h2>
+## Current Limitations
+
 <table>
 <thead>
 <tr>

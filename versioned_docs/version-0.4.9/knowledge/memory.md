@@ -9,7 +9,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 <blockquote>
 <p><strong>适用范围</strong>：本页对应 v0.4.9 源码。实现位于 <code>knowledge/memory/</code>，配置由 <code>MemoryConfig</code> 注入，已接入工作流多个处理阶段。0.4.8 起三层统一到 <code>BaseMemoryLayer</code>：按 key 的读写、摘要快照持久化、长期记忆容量清理与 key 精确命中均已接通；<code>EPHEMERAL</code> 仍只是枚举预留，没有对应实现。</p>
 </blockquote>
-<h2>架构与隔离</h2>
+
+## 架构与隔离
+
 <p><code>MemoryManager</code> 是多剧本容器，内部持有 <code>Dict[str, ScriptMemory]</code>；<code>ScriptMemory</code> 才真正持有三层记忆。<code>MemoryManager</code> 的职责是按 <code>script_id</code> 路由，并统一做序列化与反序列化。</p>
 <p>同一进程内不同剧本的记忆互不可见：Redis key 带 session_id，Chroma collection 与文件路径都带 <code>script_id</code>。重启后短期记忆能否恢复，取决于是否配置了持久化目录以及 Redis 是否可用。</p>
 <table>
@@ -150,7 +152,8 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
     style LongTerm fill:#e8f5e9
     style Access fill:#fce4ec</div>
 
-<h2>短期记忆</h2>
+## 短期记忆
+
 <p>短期记忆是“Redis 优先、内存降级”的双轨结构：进程内用 <code>deque(maxlen=20)</code> 维护滑动窗口，Redis 侧用 <code>RedisChatMessageHistory</code> 保存会话，<code>ttl=3600</code> 秒。窗口是 FIFO，不是 LRU；窗口满时从队首挤出最旧条目。</p>
 <p>session_id 由 <code>script_id</code> 稳定派生（<code>short_term_{script_id[2:]}</code>），不再掺入时间戳，重启后能命中同一会话；完整 Redis key 为 <code>message_store:</code> 前缀加该 session_id。</p>
 
@@ -169,7 +172,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 <p>无论 Redis 是否可用，<code>add()</code> 都会先以 <code>input_text</code> 为 key 写入 KV，保证 <code>MemoryManager.get()</code> 能按 key 命中；消息窗口与 Redis 会话历史的写入包在同一个 <code>try</code> 块内，失败仅记 <code>error</code> 不抛错。</p>
 <p>降级决策只发生在实例构造时。运行中途 Redis 才失效时，当次交互写入 KV 仍在进程内可见，但消息窗口与 Redis 会话历史不会落库；后续写入持续失败，直到 Redis 恢复。当前没有重连探活或补偿队列。</p>
 <p>短期记忆也没有“任务完成即清空”的钩子。退场只靠两个机制：<code>deque</code> 的 20 条上限与 Redis 的 1 小时 TTL。内存模式没有自动过期。</p>
-<h2>中期记忆</h2>
+
+## 中期记忆
+
 <p>中期记忆用 LLM 做滚动摘要：每次写入把“已有摘要 + 新内容”交给模型融合，生成新的摘要文本。<code>medium_term_max_tokens=500</code> 是名义上限，实际以字符截断兜底：输入不超过 <code>500*4=2000</code> 字符，输出不超过 <code>500*2=1000</code> 字符，超出部分静默截断。</p>
 
 <div class="mermaid">flowchart TB
@@ -188,7 +193,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 <p>0.4.8 修复了此前读写文件名不一致的问题：持久化与加载统一使用 <code>medium_summary.json</code>，写入内容包括整体摘要、阶段摘要、KV 侧车与更新时间。进程重启后，<code>_load_from_file()</code> 恢复阶段摘要与 KV；在会话历史尚为空时，<code>get_summary()</code> 回退到磁盘恢复的 <code>_restored_summary</code>，历史摘要不再丢失。</p>
 <p>工作流还会写另一类中期数据：每个阶段完成后，<code>WorkflowMemory.after_stage_completion()</code> 提取场景数、角色数、问题数、修复参数等统计，生成带时间戳的阶段摘要；数值字段计算 avg / min / max / count，并对 <code>completeness_score</code> 做 improving / declining / stable 趋势判定。写入时统计摘要最多保留 20 条。</p>
 <p>字符与 token 的换算按“4 字符 ≈ 1 token”处理，对中文会系统性低估 token 数。功能上仍会压缩，但配置中“500 tokens”的语义在中文场景下并不精确。</p>
-<h2>长期记忆</h2>
+
+## 长期记忆
+
 <p>长期记忆使用 Chroma，collection 为 <code>script_{script_id}_memory</code>，持久化目录为 <code>data/memory/{script_id}/</code>。写入时把 <code>tags</code> / <code>category</code> 拼进正文再入库，让元数据参与语义召回；检索用 <code>similarity_search_with_score</code> 取前 <code>k=3</code> 条。</p>
 <p>向量库在后台线程池异步初始化，业务请求先到时由 <code>_ensure_vectorstore()</code> 等待初始化完成，避免构造阶段阻塞。除向量检索外，长期层还维护 <code>long_term_kv.json</code> 侧车：写入时先按 key 存 KV，再写向量库，向量库失败也不影响按 key 精确命中。</p>
 
@@ -212,7 +219,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 <p>因此空向量库不是异常：集合文档数为 0 时，语义检索安静返回零条结果，但已有 KV 侧车仍可按 key 命中；仅依赖历史经验增强的逻辑会静默退化为“没有经验可用”。</p>
 <p>另有一类由模板管理器写入的长期条目：质量审计通过的提示词以 <code>successful_prompt_patterns</code> 为键、按哈希去重后序列化保存，保留最近 200 条。它们只供提示词转换节点作为历史参考，<code>history_hint</code> 截取首条前 100 个字符；这些条目不会回填模板向量索引，模板召回仍以模板库为准。</p>
 <p>两个必须核对的约束：查询与写入必须使用同一套嵌入模型与维度，换模型等于换度量尺；<code>MemoryConfig.embeddings</code> 未显式提供时会复用统一嵌入工厂，避免再初始化一套无关模型。</p>
-<h2>写入分发</h2>
+
+## 写入分发
+
 <p><code>ScriptMemory.add(input_text, output_text, level, metadata)</code> 的语义是一对交互，而不是键值写入。所有条目先写短期，再按级别或重要性分流：</p>
 <ul>
 <li><code>level=MEDIUM_TERM</code>：同时写入中期摘要链。</li>
@@ -237,7 +246,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 
 <p><code>add_stage()</code> 走另一条路径：阶段内容写入中期；<code>metadata.important</code> 为真且长期层可用时，同样先写长期 KV 再写向量库。没有“中期 → 长期”的自动晋升，进入长期必须由调用方显式传入 <code>level=LONG_TERM</code> 或经 <code>add_stage</code> 标记。</p>
 <p>80% 水位判断没有“已压缩”标记：窗口达到 16 条后，每次 <code>add()</code> 都会再触发一次摘要 LLM 调用，且近满载时每次取到的最近 5 条高度重叠。这是当前实现的额外调用开销。</p>
-<h2>召回组装</h2>
+
+## 召回组装
+
 <p><code>recall(query, level=None, k=3)</code> 返回 <code>MemoryContext</code>，三层都先尝试 key 精确命中，再退回语义或窗口结果：</p>
 <ul>
 <li>短期：先取最近 <code>k</code> 条，<code>query</code> 命中内容、输出或元数据 key 时优先返回匹配条目。</li>
@@ -259,7 +270,9 @@ keywords: ["记忆系统","短期记忆","中期记忆","长期记忆","BaseMemo
 
 <p><code>to_prompt(max_tokens=2000)</code> 依次拼接“最近对话 / 历史摘要 / 相关经验”。短期最多取 10 条、单条超过 500 字符截断；长期最多取 5 条、单条超过 800 字符截断。整体按 1 token ≈ 2 字符估算，超出预算时回退到最近句号或换行，并追加 <code>[上下文已截断]</code>。</p>
 <p>这里没有 0.6 / 0.3 / 0.1 之类的加权融合，也不存在 <code>MemoryFusion</code> 类。三层的取舍只发生在两处：<code>to_prompt()</code> 的格式化上限，以及调用方传入的 <code>level</code>。<code>MemoryManager.get()</code> 不走 <code>recall()</code>，而是按 <code>level</code> 直接读对应层的 KV：命中返回已反序列化的值，未命中返回默认值；<code>get_list</code> / <code>count</code> / <code>exists</code> 同源。</p>
-<h2>降级与限制</h2>
+
+## 降级与限制
+
 <table>
 <thead>
 <tr>

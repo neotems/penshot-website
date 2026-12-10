@@ -9,7 +9,8 @@ keywords: ["资产计划","asset_plan","asset_manifest","资产交接","角色�
 
 <blockquote>本页对应 v0.4.9 源码。资产计划只描述“要生成什么”，不负责“用哪个模型生成”。如果显式开启 <code>image.enabled</code> 或注入 <code>AssetExecutionAdapter</code>，资产节点也可以调用执行器生图并产出回填清单；默认关闭，本文以声明式交接为主。</blockquote>
 
-<h2>30 秒了解</h2>
+## 30 秒了解
+
 <table>
 <thead>
 <tr><th style="text-align:left">它解决的问题</th><th style="text-align:left">PenShot 的做法</th></tr>
@@ -24,7 +25,8 @@ keywords: ["资产计划","asset_plan","asset_manifest","资产交接","角色�
 </tbody>
 </table>
 
-<h2>快速上手：一次任务，下游消费</h2>
+## 快速上手：一次任务，下游消费
+
 <p>推荐先走“直接消费”模式：运行一次 PenShot，读取 <code>asset_plan</code> 生成资产，再按 <code>route_plan.adapted_packages[].references</code> 调用视频服务。</p>
 
 
@@ -76,7 +78,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p>完整可运行、且不需要 LLM / 图片 / 视频密钥的示例：<code>examples/sdk/08_asset_handoff.py</code>。</p>
 
-<h2>输出里能拿到什么</h2>
+## 输出里能拿到什么
+
 <table>
 <thead>
 <tr><th style="text-align:left">路径</th><th style="text-align:left">内容</th></tr>
@@ -103,7 +106,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
     MF -.-&gt;|下一次任务| PS</div>
 
 
-<h2>asset_plan：声明式生图指令</h2>
+## asset_plan：声明式生图指令
+
 <p>资产计划由资产节点产出，包含全局风格锚点与一组 <code>AssetSpec</code>。默认状态全部为 <code>pending</code>，不触发任何外部调用。</p>
 
 
@@ -156,7 +160,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p><code>status</code> 有四种取值：<code>pending</code> 仅有提示词、等待下游生成；<code>generated</code> 已回填真实引用；<code>failed</code> 生成失败；<code>skipped</code> 已有可用资产、本次跳过。状态变化只影响下游判断，不会让主流程抛异常。</p>
 
-<h2>片段引用：三种角色</h2>
+## 片段引用：三种角色
+
 <p>路由完成后，每个片段会带上 <code>references</code>。引用只描述“需要哪个资产、用来做什么”，不代表资产已经生成。</p>
 
 <table>
@@ -177,7 +182,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 <li><code>asset_ref</code> 只承载“已回填的场景首帧引用”，不会写入角色三视图的真实图片地址。</li>
 </ul>
 
-<h2>使用范围与质量校验</h2>
+## 使用范围与质量校验
+
 <p><code>usage.fragments</code> 是资产的使用范围。路由结束时会按片段主角、场景地点与道具出现场景回填，并强制并入 <code>route_plan</code> 中显式引用的片段；引用集合必须是使用范围的子集。</p>
 
 <table>
@@ -193,7 +199,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p>质量审查会检查片段引用是否落在使用范围内。片段引用了未声明的资产时记为 <code>asset_usage_missing</code>（major），告警同时带 <code>fragment_id</code> 与 <code>asset_id</code>，可直接定位。道具还会额外校验“文本提及 + 场景约束”，避免把无关道具挂进片段。</p>
 
-<h2>模式 B：回填 asset_manifest</h2>
+## 模式 B：回填 asset_manifest
+
 <p>如果下游生成资产后希望 PenShot 重新解析首帧引用，可以构造回填清单并随下一次任务提交。</p>
 
 
@@ -268,7 +275,8 @@ Content-Type: application/json
 
 <p>清单也兼容直接用 <code>assets</code> 字段承载绑定列表的写法；只要没有 <code>bindings</code>，<code>assets</code> 会被当作绑定数组解析。</p>
 
-<h2>人工编辑资产提示词</h2>
+## 人工编辑资产提示词
+
 <p>工作流进入人工干预节点时，如果已生成资产计划，界面会展示每个资产的提示词摘要。选择 <code>[7] EDIT_ASSET</code> 后可以按编号修改：</p>
 
 <table>
@@ -292,7 +300,8 @@ Content-Type: application/json
 
 <p>没有资产计划或没有修改任何字段时，<code>EDIT_ASSET</code> 会自动回退为 <code>CONTINUE</code>，不会卡住流程。</p>
 
-<h2>下游二次修改与溯源</h2>
+## 下游二次修改与溯源
+
 <p>调用视频服务前，下游可以修改提示词或切换目标模型，但必须使用白名单接口并保留溯源信息。</p>
 
 
@@ -325,7 +334,8 @@ apply_overrides(
 
 <p>每次覆盖会写入 <code>revision_id</code>、<code>revision_source</code>、<code>parent_id</code> 与递增的 <code>revision</code>，形成可追溯的修订链。资产改名必须走 <code>asset_id_map</code>，不能在提示词包里静默替换 ID。</p>
 
-<h2>降级与排查</h2>
+## 降级与排查
+
 <table>
 <thead>
 <tr><th style="text-align:left">现象</th><th style="text-align:left">实际行为与处理建议</th></tr>
@@ -340,7 +350,7 @@ apply_overrides(
 </tbody>
 </table>
 
-<h2>验证与源码</h2>
+## 验证与源码
 
 ```bash
 # 下游接入示例（离线可跑）

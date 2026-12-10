@@ -9,7 +9,8 @@ keywords: ["model routing","route_plan","ModelCapability","Runway Gen-4","Kling 
 
 <blockquote>This page corresponds to the v0.4.9 source. Routing only performs model selection and prompt adaptation; it calls no video generation API. Actual rendering is still done downstream.</blockquote>
 
-<h2>Understand it in 30 seconds</h2>
+## Understand it in 30 seconds
+
 <table>
 <thead>
 <tr><th style="text-align:left">Question</th><th style="text-align:left">How routing handles it</th></tr>
@@ -24,7 +25,7 @@ keywords: ["model routing","route_plan","ModelCapability","Runway Gen-4","Kling 
 </tbody>
 </table>
 
-<h2>Quick start: reading route_plan</h2>
+## Quick start: reading route_plan
 
 ```python
 from penshot.api import create_penshot_agent
@@ -47,7 +48,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>What downstream really needs is <code>adapted_packages</code>: one model-specific prompt package per fragment, containing <code>prompt</code>, <code>negative_prompt</code>, <code>duration</code>, <code>camera</code> and <code>model_params</code>, plus <code>image_prompt</code>, <code>motion_prompt</code>, <code>references</code> and <code>asset_ref</code> in image-to-video mode. <code>decisions</code> is mainly for explanation, auditing and monitoring.</p>
 
-<h2>Capability table for the five models</h2>
+## Capability table for the five models
+
 <p>The capability declarations are the shared basis for both rule matching and prompt adaptation. Scores are relative values from 0 to 1, meant for comparison rather than as public commitments.</p>
 
 <table>
@@ -63,7 +65,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>How routing features are extracted</h2>
+## How routing features are extracted
+
 <p>The routing node reads each <code>AIVideoPrompt</code> and the global contract, and produces six deterministic features. No LLM is involved, so the same fragment never routes differently across two runs.</p>
 
 <table>
@@ -80,7 +83,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>Rule matching and priority</h2>
+## Rule matching and priority
+
 <p>The default configuration enables routing (<code>routing.enabled: true</code>); rules are sorted by <code>priority</code> in descending order, and equal priorities are sorted by rule name in ascending order. For each fragment, the first rule is taken whose conditions are all satisfied and whose model is registered.</p>
 
 <table>
@@ -98,7 +102,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>Conditions combine with AND: <code>min_duration</code> and <code>max_duration</code> both take part in the check, and empty fields do not constrain. A fragment may satisfy several rules at once; only the highest-priority one is used, and multiple models are never combined.</p>
 
-<h2>Fallback strategy</h2>
+## Fallback strategy
+
 <table>
 <thead>
 <tr><th style="text-align:left">Situation</th><th style="text-align:left">Result</th><th style="text-align:left">decision.reason</th></tr>
@@ -113,7 +118,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>After <code>routing.enabled</code> is turned off, rules are no longer matched, but "unregistered model → default model" and the duration fallback still apply. That way, even if downstream passes a model name PenShot does not recognize, it never produces an unconsumable route.</p>
 
-<h2>route_plan structure</h2>
+## route_plan structure
+
 <table>
 <thead>
 <tr><th style="text-align:left">Field</th><th style="text-align:left">Description</th></tr>
@@ -145,7 +151,8 @@ for blocked in route_plan["blocked_fragments"]:
 </tbody>
 </table>
 
-<h2>One prompt, five adaptation styles</h2>
+## One prompt, five adaptation styles
+
 <p>After routing selects a model, the prompt is rewritten according to that model's conventions. The differences go beyond the model name and include the positive prefix, negative words, camera phrasing and generation parameters.</p>
 
 <table>
@@ -163,7 +170,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>If the prompt stage already produced a structured <code>camera</code> and the target model supports structured camera control, the adapter passes that parameter through directly instead of generating a textual camera description; when unsupported, it degrades to the model's usual textual phrasing. Fragment duration is uniformly clamped to <code>min(片段时长, 模型最大时长)</code>, and Gate 1 writes a warning whenever clamping happens.</p>
 
-<h2>Relationship with image-to-video</h2>
+## Relationship with image-to-video
+
 <p>The routing node runs the two-stage decision first, then rule routing. The two paths divide the work as follows:</p>
 
 <table>
@@ -178,7 +186,8 @@ for blocked in route_plan["blocked_fragments"]:
 
 <p>A rule may switch a fragment to <code>text_to_video</code>; in that case the two-stage fields are cleared, so downstream never receives stale asset references. Switching to <code>image_to_video</code> keeps the existing references, first-frame prompt, motion prompt, warnings and status. If a fragment did not go through fragment-level first-frame construction, routing supplies a static first-frame prompt and a motion prompt, so an image-to-video package never lacks a first frame.</p>
 
-<h2>Configuration and extension</h2>
+## Configuration and extension
+
 <p>The default rules live in the <code>routing</code> section of <code>src/penshot/config/settings.yaml</code>. Adding a model takes two steps:</p>
 
 <ol>
@@ -206,7 +215,8 @@ register_model(
 
 <p>The registry is a static in-process table and is not persisted; every process that needs routing must complete the registration. The adapter factory first normalizes the model name (case-insensitive, mapping old names such as <code>runway</code>, <code>kling</code>, <code>sora</code>, <code>pika</code> and <code>luma</code> to canonical names), then looks up the adapter registry. Only the five models above are built in: when a model is registered with capabilities but has no adapter, the factory falls back to the default <code>runway_gen4</code> adapter and the prompt package's <code>target_model</code> also becomes <code>runway_gen4</code>. To make a custom model truly participate in routing, an adapter must be supplied and registered as well.</p>
 
-<h2>Boundaries and troubleshooting</h2>
+## Boundaries and troubleshooting
+
 <table>
 <thead>
 <tr><th style="text-align:left">Symptom</th><th style="text-align:left">Cause and action</th></tr>
@@ -221,7 +231,7 @@ register_model(
 </tbody>
 </table>
 
-<h2>Verification and source</h2>
+## Verification and source
 
 ```bash
 pytest tests/unit/test_route_model.py \

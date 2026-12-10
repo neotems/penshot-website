@@ -9,7 +9,8 @@ keywords: ["asset plan","asset_plan","asset_manifest","asset handoff","character
 
 <blockquote>This page corresponds to the v0.4.9 source. The asset plan only describes "what to generate", not "which model to use". If <code>image.enabled</code> is explicitly turned on or an <code>AssetExecutionAdapter</code> is injected, the asset node can also call the executor to generate images and produce a backfilled manifest; this is off by default, and this page focuses on declarative handoff.</blockquote>
 
-<h2>Understand it in 30 seconds</h2>
+## Understand it in 30 seconds
+
 <table>
 <thead>
 <tr><th style="text-align:left">Problem it solves</th><th style="text-align:left">How PenShot handles it</th></tr>
@@ -24,7 +25,8 @@ keywords: ["asset plan","asset_plan","asset_manifest","asset handoff","character
 </tbody>
 </table>
 
-<h2>Quick start: one run, consumed downstream</h2>
+## Quick start: one run, consumed downstream
+
 <p>Start with the "direct consumption" mode: run PenShot once, read <code>asset_plan</code> to generate assets, then call the video service according to <code>route_plan.adapted_packages[].references</code>.</p>
 
 
@@ -76,7 +78,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p>A complete, runnable example that needs no LLM / image / video keys: <code>examples/sdk/08_asset_handoff.py</code>.</p>
 
-<h2>What you get in the output</h2>
+## What you get in the output
+
 <table>
 <thead>
 <tr><th style="text-align:left">Path</th><th style="text-align:left">Content</th></tr>
@@ -103,7 +106,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
     MF -.-&gt;|Next task| PS</div>
 
 
-<h2>asset_plan: declarative image-generation instructions</h2>
+## asset_plan: declarative image-generation instructions
+
 <p>The asset plan is produced by the asset node and contains a global style anchor plus a set of <code>AssetSpec</code> entries. All statuses default to <code>pending</code>, and no external call is triggered.</p>
 
 
@@ -156,7 +160,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p><code>status</code> has four values: <code>pending</code> means prompts only, waiting for downstream generation; <code>generated</code> means real references have been backfilled; <code>failed</code> means generation failed; <code>skipped</code> means a usable asset already exists and this one was skipped. Status changes only affect downstream decisions and never make the main flow throw.</p>
 
-<h2>Fragment references: three roles</h2>
+## Fragment references: three roles
+
 <p>After routing completes, every fragment carries <code>references</code>. A reference only describes "which asset is needed and what it is used for"; it does not mean the asset has been generated.</p>
 
 <table>
@@ -177,7 +182,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 <li><code>asset_ref</code> carries only "the backfilled scene first-frame reference" and never stores the real image address of a character turnaround sheet.</li>
 </ul>
 
-<h2>Usage scope and quality validation</h2>
+## Usage scope and quality validation
+
 <p><code>usage.fragments</code> is the asset's usage scope. When routing ends it is backfilled from fragment protagonists, scene locations and the scenes in which props appear, and it is forced to include the fragments explicitly referenced in <code>route_plan</code>; the reference set must be a subset of the usage scope.</p>
 
 <table>
@@ -193,7 +199,8 @@ for package in instructions["route_plan"]["adapted_packages"]:
 
 <p>The quality review checks whether fragment references fall within the usage scope. When a fragment references an undeclared asset it is recorded as <code>asset_usage_missing</code> (major), and the warning carries both <code>fragment_id</code> and <code>asset_id</code> so it can be located directly. Props additionally get a "text mention + scene constraint" check, so irrelevant props are not attached to a fragment.</p>
 
-<h2>Mode B: backfill asset_manifest</h2>
+## Mode B: backfill asset_manifest
+
 <p>If downstream wants PenShot to re-resolve first-frame references after generating assets, it can build a backfilled manifest and submit it with the next task.</p>
 
 
@@ -268,7 +275,8 @@ Content-Type: application/json
 
 <p>The manifest also accepts a form that carries the binding list directly in the <code>assets</code> field; as long as there is no <code>bindings</code>, <code>assets</code> is parsed as the binding array.</p>
 
-<h2>Manual asset prompt editing</h2>
+## Manual asset prompt editing
+
 <p>When the workflow reaches the human intervention node and an asset plan already exists, the interface lists a prompt summary for each asset. After selecting <code>[7] EDIT_ASSET</code> you can edit by index:</p>
 
 <table>
@@ -292,7 +300,8 @@ Content-Type: application/json
 
 <p>When there is no asset plan or nothing was edited, <code>EDIT_ASSET</code> automatically falls back to <code>CONTINUE</code> and never gets the flow stuck.</p>
 
-<h2>Downstream overrides and provenance</h2>
+## Downstream overrides and provenance
+
 <p>Before calling the video service, downstream may modify prompts or switch the target model, but it must use the allowlisted interface and keep provenance information.</p>
 
 
@@ -325,7 +334,8 @@ apply_overrides(
 
 <p>Every override writes <code>revision_id</code>, <code>revision_source</code>, <code>parent_id</code> and an incrementing <code>revision</code>, forming a traceable revision chain. Renaming an asset must go through <code>asset_id_map</code>; IDs must never be silently replaced inside a prompt package.</p>
 
-<h2>Degradation and troubleshooting</h2>
+## Degradation and troubleshooting
+
 <table>
 <thead>
 <tr><th style="text-align:left">Symptom</th><th style="text-align:left">Actual behavior and suggested action</th></tr>
@@ -340,7 +350,7 @@ apply_overrides(
 </tbody>
 </table>
 
-<h2>Verification and source</h2>
+## Verification and source
 
 ```bash
 # Downstream integration example (runs offline)

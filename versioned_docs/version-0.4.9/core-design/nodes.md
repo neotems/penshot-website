@@ -7,7 +7,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>PenShot 的八段工作流由 LangGraph 编排：每个业务节点完成一次内容生产，经决策函数返回八种状态之一，再进入下一节点、重试、修复或转人工。</p>
 
-<h2>节点总览</h2>
+## 节点总览
+
 <p>业务节点按“解析→资产计划→拆分→切割→转换→模型路由→审计→守护”顺序执行；拆分、切割、转换、路由成功后先经过 LOOP_CHECK，错误处理与人工干预为全局兜底。</p>
 
 
@@ -186,7 +187,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>各节点产物统一挂在 <code>state.domain</code>，键名与阶段对应；片段 ID 以 <code>frag_</code> 开头，元素缺失 ID 时按 <code>elem_{场景序号}_{元素序号}</code> 补全。节点只读取上游产物与属于自己的修复参数，不修改其他节点的键。</p>
 
-<h2>剧本解析 PARSE_SCRIPT</h2>
+## 剧本解析 PARSE_SCRIPT
+
 <p>将任意格式剧本统一为结构化中间表示，只提取语义元素，不写入时间信息；时长完全交给下游镜头拆分。</p>
 
 
@@ -221,7 +223,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 </tbody>
 </table>
 
-<h3>格式识别</h3>
+### 格式识别
+
 <p><code>_detect_script_format</code> 用正则按优先级分类，命中后选择对应的系统提示词；全部不命中时退回通用提示词，不报错。</p>
 
 <table>
@@ -266,12 +269,14 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 </tbody>
 </table>
 
-<h3>质量评估与校验</h3>
+### 质量评估与校验
+
 <p><code>_evaluate_completeness</code> 给出五维加权分：场景 0.25、角色 0.25、对话 0.20、动作 0.20、总体覆盖率 0.10；再按 <code>min(0.2, 问题数 × 0.05)</code> 扣分。元素 <code>sequence</code> 汇总后校验是否为 1…N，不连续只记 Warning，不阻断流程；缺失 <code>id</code> 时按 <code>elem_{场景序号}_{元素序号}</code> 补全。</p>
 
 <p>解析阶段同时写入全局风格锚点与溯源信息（<code>style_anchor_provenance</code>），供资产计划与提示词转换复用。失败与降级：结果为空或完整性过低时，<code>decide_after_parsing</code> 路由回本节点重试；正则漏判退回 <code>MIXED_FORMAT</code> 通用提示词；没有原文偏移量回溯，<code>sequence</code> 的正确性依赖 LLM 输出质量。</p>
 
-<h2>资产计划 GENERATE_ASSETS</h2>
+## 资产计划 GENERATE_ASSETS
+
 <p>把角色、道具、场景转换为可复用的资产锚点规格，默认<strong>只产出声明式计划</strong>，不调用任何外部文生图服务；同时接受下游回填的资产清单，把声明式 <code>asset_id</code> 绑定到真实资产引用。字段、两种接入方式与人工编辑流程见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>。</p>
 
 
@@ -364,7 +369,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>失败与降级：计划生成失败或未启用出图时，资产保持 <code>pending</code> 并继续拆分；同一角色只保留首值外观锚点，后续服装变化进入 <code>outfit_sequence</code>，不会覆盖首次身份特征。</p>
 
-<h2>镜头拆分 SEGMENT_SHOT</h2>
+## 镜头拆分 SEGMENT_SHOT
+
 <p>把场景中的元素序列划分为视觉独立的镜头，并给出景别与时长。LLM 与规则两种实现共享 <code>ShotSequence</code> 输出，由 <code>ShotSegmenterFactory</code> 按 <code>enable_llm</code> 选择。</p>
 
 
@@ -404,7 +410,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 </tbody>
 </table>
 
-<h3>规则模式</h3>
+### 规则模式
+
 <table>
 <thead>
 <tr>
@@ -434,14 +441,16 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>景别判定：组内含对话→特写 <code>close_up</code>；含场景描述→全景 <code>wide_shot</code>；其余→中景 <code>medium_shot</code>。<code>ShotType</code> 枚举共 13 种，提示词列出 8 种使用场景供 LLM 选择。</p>
 
-<h3>时长估算</h3>
+### 时长估算
+
 <p>LLM 给出的时长只作草案，拆分完成后 <code>estimator_factory.estimate_sequence()</code> 会覆写 <code>shot.duration</code>。动作估算器按中景基准 2.8 秒起算，叠加描述复杂度、速度关键词、场景情绪、角色特征，再与 <code>ActionDurationEstimatorTool</code> 结果按 0.4 : 0.6 加权，最后 clamp 到景别区间。<code>DurationEnhancer</code> 负责边界校准、情感特写至少 3.0 秒、开场/结尾 ×1.2、连续同型镜头错开 0.3 秒。</p>
 
 <p>时长估算后还会做一轮分镜自检：镜头类型是否单一、是否存在相邻重复镜头、角色是否都有镜头覆盖。角色覆盖不仅看 <code>main_character</code>，也统计镜头内元素归属的角色；画外音或电话另一端等“仅声音角色”按台词元素计入，不再被误报为缺席（<code>character_not_in_shots</code>）。</p>
 
 <p>失败与降级：估算器是关键词与固定系数规则，不感知语义；<code>merge_consecutive_actions=False</code> 会把连续动作拆成多个镜头；增强器中 climax / transition 的节奏系数尚未被引用，当前仅 opening / ending 生效。</p>
 
-<h2>片段切割 SPLIT_VIDEO</h2>
+## 片段切割 SPLIT_VIDEO
+
 <p>把超长镜头切分为符合单段时长上限的片段，并把镜头级连续性信息写入片段注释。</p>
 
 
@@ -515,7 +524,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>失败与降级：LLM 切分抛异常时记录日志并自动降级为规则均分。LLM 模式下 <code>_should_use_llm_split</code> 末尾为无条件 <code>return True</code>，复杂镜头与对话关键词分支实际是死代码；规则均分最多 3 段，超长镜头仍可能超过 5.5 秒；去重合并不可行时会截断尾部画面，需结合 <code>truncation_report</code> 复核。</p>
 
-<h2>提示词转换 CONVERT_PROMPT</h2>
+## 提示词转换 CONVERT_PROMPT
+
 <p>把片段序列转换为面向视频模型与音频模型的提示词包，并召回可复用的模板；模型适配与路由交给下一节点，转换阶段不改写目标模型。</p>
 
 
@@ -562,7 +572,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>失败与降级：转换阶段不做格式强校验，合规性交给下游审计；模板召回失败时退化为无模板生成，不阻断任务。<code>AIAudioPrompt</code> 字段名为 <code>voice_character</code>，但 <code>get_model_specific_config()</code> 引用了不存在的 <code>voice_id</code>，调用该方法会抛 <code>AttributeError</code>。</p>
 
-<h2>模型路由 ROUTE_MODEL</h2>
+## 模型路由 ROUTE_MODEL
+
 <p>在提示词生成之后独立执行“目标模型适配 → 规则路由 → 路由计划落盘”，使提示词重建与路由决策解耦。路由失败不阻断主流程，只记录告警。能力表、特征抽取与兜底策略见<a href="/docs/advanced/model-routing">模型路由</a>；首帧构建与场景阻断见<a href="/docs/advanced/first-frame">首帧与图生视频</a>。</p>
 
 
@@ -661,7 +672,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>失败与降级：路由异常时 <code>route_plan</code> 置空，决策层记录告警并继续审计；能力注册表为静态数据，新模型需要扩展注册表后重新部署。</p>
 
-<h2>质量审计 AUDIT_QUALITY</h2>
+## 质量审计 AUDIT_QUALITY
+
 <p>对提示词包做最后一道程序化检查：11 项硬规则、按严重度判定状态并按检查通过率评分，再合并 LLM 深度审查，输出放行、修复或人工三种走向。规则版实现为 <code>RuleQualityAuditor</code>。</p>
 
 
@@ -775,7 +787,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>失败与降级：5.5 秒同时作为分段触发阈值与审查红线，分段漏切会在此处直接报 ERROR；规则检查只覆盖可程序化判定的是非问题，合规但平庸的提示词仍可通过。模型支持检查走能力注册表，<code>kling_3</code>、<code>runway_gen4</code> 等已注册模型不再被误判。规则版审查不调用模型，LLM 不可用时仍能给出时长、空值与结构结论。</p>
 
-<h2>连续性守护 CONTINUITY_CHECK</h2>
+## 连续性守护 CONTINUITY_CHECK
+
 <p>跨阶段检查角色、场景、动作、风格、时间、道具六类问题，并在其上叠加契约级检查。基础实现为关键词与数值规则（<code>ContinuityGuardianChecker</code>），主链入口 <code>check_with_contract</code> 再追加结构化锚点、长剧本跨块校验与风格漂移检测，不是 LLM 语义审查；检查结果会驱动上游修复。</p>
 
 
@@ -876,7 +889,8 @@ keywords: ["工作流节点","剧本解析","资产生成","镜头拆分","视�
 
 <p>限制按节点归集，跨节点的路由与计数问题见<a href="/docs/core-design/architecture">技术架构</a>的“当前限制”。</p>
 
-<h2>节点级限制</h2>
+## 节点级限制
+
 <table>
 <thead>
 <tr>

@@ -7,7 +7,9 @@ keywords: ["开发指南","本地开发","项目结构","状态机","扩展点",
 
 <p>面向需要修改 PenShot 源码的开发者，覆盖本地环境、项目结构、两级状态机、工作流装配，以及新增智能体、提示词模板与资产/路由模块的扩展方法。</p>
 <p>首次安装与运行见 <a href="/docs/getting-started/quick-start">快速开始</a>；SDK、REST 与 MCP 的调用方式见 <a href="/docs/integrations/integration">集成指南</a>。</p>
-<h2>本地开发环境</h2>
+
+## 本地开发环境
+
 <p>PenShot 需要 Python 3.10 及以上版本和可用的 OpenAI 兼容 LLM 密钥。Redis 不是本地开发的硬依赖，只在多进程部署时用于共享任务记录。</p>
 
 ```bash
@@ -34,7 +36,8 @@ python -m pytest tests/ -x -q
 </tbody>
 </table>
 <p>变量名使用双下划线表示层级：<code>DEFAULT</code> 是默认 profile，<code>FALLBACK</code> 是备用 profile。密钥也支持 <code>${ENV_VAR}</code> 间接引用。接入本地 Ollama 时，<code>BASE_URL</code> 通常指向 <code>http://localhost:11434/v1</code>。</p>
-<h2>项目结构</h2>
+
+## 项目结构
 
 ```bash
 story-shot-agent/
@@ -80,7 +83,9 @@ story-shot-agent/
 </tbody>
 </table>
 <p><code>api</code> 只做协议适配，SDK、REST 与 MCP 最终都调用同一套任务工厂；<code>app</code> 负责应用组装、生命周期与全局异常；<code>neopen</code> 承载业务，其中 <code>agent/workflow</code> 定义图结构与节点调度，<code>task</code> 定义任务记录、队列与工作线程。新增能力优先落在 <code>neopen</code>，避免在三个接口层分别实现同一段逻辑。</p>
-<h2>启动路径</h2>
+
+## 启动路径
+
 <p>三个入口最终都加载 <code>penshot.app:app</code>，启动后提供 <code>/api/v1</code> 路由与 <code>/docs</code> 交互文档。差别集中在参数来源与进程模型。</p>
 <table>
 <thead>
@@ -109,7 +114,9 @@ story-shot-agent/
 <p>任务队列、并发计数与回调都是进程内状态。使用多个 worker 且未配置 Redis 时，提交到进程 A 的任务在进程 B 查询会得到 <code>not_found</code>；启动日志会给出警告。需要横向扩展时配置 <code>PENSHOT_REDIS_URL</code> 或 <code>PENSHOT_REDIS_HOST</code> 等分键。容器同样是单进程模型，多副本部署需共享 Redis，详见<a href="/docs/getting-started/docker">Docker 部署</a>。</p>
 <p>应用启动时，FastAPI lifespan 调用 <code>startup_with_recovery</code>，创建数据目录并尝试恢复未完成任务。检查点由 <code>checkpoint_mode</code> 选择：<code>auto</code> 按环境决定，<code>memory</code> 仅进程内有效，<code>sqlite</code> 写入 <code>data/checkpoints/</code>。当前实现是写入型留痕，不会按检查点断点续跑；<code>postgres</code> 只有配置字段，没有对应后端。</p>
 <p>CLI 共 8 个子命令：<code>breakdown</code>、<code>batch</code>、<code>status</code>、<code>result</code>、<code>cancel</code>、<code>queue-status</code>、<code>serve</code>、<code>serve-rest</code>。其中 <code>serve</code> 启动 MCP stdio 服务，<code>serve-rest</code> 启动 REST 服务；其余命令直接创建 SDK 实例，适合本地验证单个任务。</p>
-<h2>两级状态机</h2>
+
+## 两级状态机
+
 <p>任务生命周期由两层状态共同描述：<code>TaskStatus</code> 管理任务生死，共 8 个值；<code>TaskStage</code> 管理阶段进度，共 24 个带权重的中文阶段。任一处理环节失败都会进入 <code>FAILED</code>，不会把半成品当作成功结果返回。</p>
 <table>
 <thead>
@@ -169,7 +176,9 @@ story-shot-agent/
 <p><code>GET /api/v1/status/{task_id}</code> 返回的 <code>current_stage</code>、<code>stage_name</code>、<code>progress</code> 与 <code>stages_progress</code> 来自这套阶段体系。单个阶段还有 <code>pending</code>、<code>processing</code>、<code>completed</code>、<code>failed</code> 四个子状态，用于驱动前端进度条。</p>
 <p>提交任务时，<code>TaskFactory.submit</code> 先创建任务记录并置为 <code>PENDING</code>，再异步入队；工作线程取出后改为 <code>PROCESSING</code>，各节点在执行前后写入阶段明细。取消接口只对未进入终态的任务生效，对已结束任务返回 400。等待超时只影响调用方，不会自动终止后台工作流，因此 <code>wait_for_result</code> 可能返回 <code>None</code>，而任务仍在继续执行。</p>
 <p>阶段权重是进度估算值，不是耗时比例。一个 10 权重单位的阶段可能很快完成，也可能长时间停在某个中间百分比；<code>progress</code> 只能用于展示，不能用作剩余时间预测。</p>
-<h2>工作流装配</h2>
+
+## 工作流装配
+
 <p>核心流水线由 <code>MultiAgentPipeline</code> 构建，LangGraph 图中注册了 12 个节点：8 个业务节点 <code>parse_script</code>、<code>generate_assets</code>、<code>segment_shot</code>、<code>split_video</code>、<code>convert_prompt</code>、<code>route_model</code>、<code>audit_quality</code>、<code>continuity_check</code>，以及 4 个控制节点 <code>loop_check</code>、<code>human_intervention</code>、<code>error_handler</code>、<code>generate_output</code>。终态使用 LangGraph 的 <code>END</code>，它不是注册节点。</p>
 <p><code>WorkflowOrchestrator</code> 只负责结构定义：<code>add_node(name, node)</code> 注册接收并返回 <code>WorkflowState</code> 的 callable，<code>add_edge</code> 定义固定流转，<code>add_conditional_edge(source, condition, mapping)</code> 按决策函数返回值选择目标。装配顺序为 <code>build(state_schema=WorkflowState)</code>、<code>validate()</code>、<code>compile(checkpointer=saver)</code>；入口固定为 <code>parse_script</code>，终点为 <code>END</code>。</p>
 <p>条件边使用 8 个决策状态：<code>success</code>、<code>valid</code>、<code>needs_retry</code>、<code>needs_repair</code>、<code>needs_human</code>、<code>needs_asset_edit</code>、<code>failed</code>、<code>abort</code>。质量审查不通过时回到 <code>convert_prompt</code> 修复；连续性检查按问题来源路由到解析、拆分、切割或转换；资产问题进入 <code>needs_asset_edit</code>，由人工干预收集资产提示词修改后重跑资产生成。</p>
@@ -196,7 +205,9 @@ story-shot-agent/
     end</div>
 
 <p>每个智能体采用“抽象基类 + LLM 实现 + 规则实现 + 工厂”的结构，对外包装类位于 <code>neopen/agent/*_agent.py</code>。当前运行期接线了两条降级路径：提示词转换在单片段粒度失败时回退模板转换器，视频分割异常时整镜头回退规则分割。剧本解析的规则校验路径已实现但调用被注释，<code>use_local_rules</code> 属于预留开关，不能当作现成能力。资产生成在 <code>image.default.enabled=false</code> 时只产出计划，不调用生图接口。</p>
-<h2>新增智能体</h2>
+
+## 新增智能体
+
 <p>推荐沿用现有结构，分三步接入。</p>
 <p><strong>建立子包。</strong> 在 <code>neopen/agent/</code> 下新增 <code>my_agent/</code>，包含抽象基类、LLM 实现、规则实现、工厂与 Pydantic 模型。基类继承 <code>BaseAgent</code>（纯规则）或 <code>BaseLLMAgent</code>（带 LLM 重试与缓存接口）。</p>
 
@@ -244,7 +255,8 @@ orchestrator.add_conditional_edge(
     E --&gt; F["新增 YAML 模板&lt;br/&gt;v1.x/zh 与 en"]
     F --&gt; G["pytest + 单跑 pipeline"]</div>
 
-<h2>新增提示词模板</h2>
+## 新增提示词模板
+
 <p>模板位于 <code>neopen/prompts/v1.x/zh/</code>，英文版本放在 <code>v1.x/en/</code>，每个智能体一个 YAML 文件。顶层固定 <code>version</code> 与 <code>changelog</code>，每个模板段落由 <code>name</code>、<code>description</code>、<code>template</code> 三个字段组成。</p>
 
 ```yaml
@@ -271,7 +283,9 @@ python scripts/migrate_prompt_templates_044.py --apply
 ```
 
 <p>新增智能体时通常需要同步三处：智能体构造函数、<code>WorkflowNodes</code> 的依赖注入、以及 YAML 中对应的模板键。只加模板不加调用代码不会生效；只加代码不补模板，第一次 LLM 调用就会因找不到模板失败。</p>
-<h2>调试</h2>
+
+## 调试
+
 <p>日志级别与格式在 <code>config/logging.yaml</code> 中配置。业务代码直接导入模块级函数，不需要也不存在 <code>set_level</code> 这个模块函数。</p>
 
 ```python
@@ -311,5 +325,7 @@ result = await pipeline.run_process(raw_script, shot_config)
 </tbody>
 </table>
 <p>不依赖 LLM 的调试优先使用 <code>tests/unit</code> 下的单元测试与 mock；需要可运行场景时，从 <code>examples/sdk/01</code> 至 <code>08</code> 中选择最小示例，资产回填参考 <code>08_asset_handoff.py</code>。仓库没有 <code>penshot.agent.mock_data</code> 一类的模拟数据模块。</p>
-<h2>延伸阅读</h2>
+
+## 延伸阅读
+
 <p>工作流各节点的输入输出与失败处理见 <a href="/docs/core-design/nodes">工作流节点</a>；检查点与恢复见 <a href="/docs/core-design/checkpoint">检查点与恢复</a>；接口调用与部署参数见 <a href="/docs/integrations/integration">集成指南</a> 与 <a href="/docs/getting-started/docker">Docker 部署</a>。源码与版本记录以 <a href="https://github.com/neopen/story-shot-agent">GitHub 仓库</a> 为准。</p>

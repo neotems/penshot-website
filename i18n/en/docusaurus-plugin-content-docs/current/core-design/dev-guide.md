@@ -7,7 +7,9 @@ keywords: ["developer guide","local development","project structure","state mach
 
 <p>For developers who need to modify PenShot's source code; it covers the local environment, project structure, the two-level state machine, workflow assembly, and how to extend agents, prompt templates and the asset/routing modules.</p>
 <p>For first-time installation and running see <a href="/docs/getting-started/quick-start">Quick Start</a>; for SDK, REST and MCP usage see <a href="/docs/integrations/integration">Integration Guide</a>.</p>
-<h2>Local development environment</h2>
+
+## Local development environment
+
 <p>PenShot requires Python 3.10 or later and a working OpenAI-compatible LLM key. Redis is not a hard dependency for local development; it is only used to share task records in multi-process deployments.</p>
 
 ```bash
@@ -34,7 +36,8 @@ python -m pytest tests/ -x -q
 </tbody>
 </table>
 <p>Variable names use double underscores to express hierarchy: <code>DEFAULT</code> is the default profile and <code>FALLBACK</code> is the fallback profile. Keys also support indirect references via <code>${ENV_VAR}</code>. When connecting to a local Ollama, <code>BASE_URL</code> usually points to <code>http://localhost:11434/v1</code>.</p>
-<h2>Project structure</h2>
+
+## Project structure
 
 ```bash
 story-shot-agent/
@@ -80,7 +83,9 @@ story-shot-agent/
 </tbody>
 </table>
 <p><code>api</code> only performs protocol adaptation; the SDK, REST and MCP all end up calling the same task factory. <code>app</code> handles application assembly, lifecycle and global exceptions. <code>neopen</code> carries the business logic, where <code>agent/workflow</code> defines the graph structure and node scheduling, and <code>task</code> defines task records, the queue and worker threads. New capabilities should preferably land in <code>neopen</code>, to avoid implementing the same logic separately in all three interface layers.</p>
-<h2>Startup paths</h2>
+
+## Startup paths
+
 <p>All three entry points ultimately load <code>penshot.app:app</code>, which then serves the <code>/api/v1</code> routes and the interactive docs at <code>/docs</code>. The differences lie in where parameters come from and in the process model.</p>
 <table>
 <thead>
@@ -109,7 +114,9 @@ story-shot-agent/
 <p>The task queue, concurrency counters and callbacks are all in-process state. When running multiple workers without Redis, a task submitted to process A returns <code>not_found</code> when queried from process B; the startup log emits a warning. For horizontal scaling, configure sharding keys such as <code>PENSHOT_REDIS_URL</code> or <code>PENSHOT_REDIS_HOST</code>. Containers follow the same single-process model, so multi-replica deployments require shared Redis; see <a href="/docs/getting-started/docker">Docker Deployment</a> for details.</p>
 <p>At application startup the FastAPI lifespan calls <code>startup_with_recovery</code>, creates the data directory and attempts to recover unfinished tasks. The checkpoint backend is chosen by <code>checkpoint_mode</code>: <code>auto</code> decides by environment, <code>memory</code> is valid only within the process, and <code>sqlite</code> writes to <code>data/checkpoints/</code>. The current implementation is write-only bookkeeping and does not resume from a checkpoint; <code>postgres</code> has only a config field and no corresponding backend.</p>
 <p>The CLI has 8 subcommands: <code>breakdown</code>, <code>batch</code>, <code>status</code>, <code>result</code>, <code>cancel</code>, <code>queue-status</code>, <code>serve</code>, <code>serve-rest</code>. <code>serve</code> starts the MCP stdio service and <code>serve-rest</code> starts the REST service; the remaining commands create an SDK instance directly and are convenient for verifying a single task locally.</p>
-<h2>Two-level state machine</h2>
+
+## Two-level state machine
+
 <p>The task lifecycle is described by two layers of state: <code>TaskStatus</code> tracks whether the task is alive, with 8 values; <code>TaskStage</code> tracks stage progress, with 24 weighted stages that carry Chinese names. A failure in any processing step leads to <code>FAILED</code>; a half-finished result is never returned as success.</p>
 <table>
 <thead>
@@ -169,7 +176,9 @@ story-shot-agent/
 <p>The <code>current_stage</code>, <code>stage_name</code>, <code>progress</code> and <code>stages_progress</code> returned by <code>GET /api/v1/status/{task_id}</code> all come from this stage system. Each stage also has four substates — <code>pending</code>, <code>processing</code>, <code>completed</code> and <code>failed</code> — which drive the frontend progress bar.</p>
 <p>When a task is submitted, <code>TaskFactory.submit</code> first creates the task record and sets it to <code>PENDING</code>, then enqueues it asynchronously; once a worker thread picks it up, the status becomes <code>PROCESSING</code>, and each node writes stage details before and after execution. The cancel API only affects tasks that have not reached a terminal state and returns 400 for finished tasks. A wait timeout affects only the caller and does not terminate the background workflow, so <code>wait_for_result</code> may return <code>None</code> while the task keeps running.</p>
 <p>Stage weights are progress estimates, not proportions of elapsed time. A stage worth 10 weight units may finish quickly, or it may linger at some intermediate percentage for a long time; <code>progress</code> is for display only and must not be used to predict the remaining time.</p>
-<h2>Workflow assembly</h2>
+
+## Workflow assembly
+
 <p>The core pipeline is built by <code>MultiAgentPipeline</code>, with 12 nodes registered in the LangGraph graph: 8 business nodes <code>parse_script</code>, <code>generate_assets</code>, <code>segment_shot</code>, <code>split_video</code>, <code>convert_prompt</code>, <code>route_model</code>, <code>audit_quality</code>, <code>continuity_check</code>, plus 4 control nodes <code>loop_check</code>, <code>human_intervention</code>, <code>error_handler</code>, <code>generate_output</code>. The terminal state uses LangGraph's <code>END</code>, which is not a registered node.</p>
 <p><code>WorkflowOrchestrator</code> is responsible only for structural definitions: <code>add_node(name, node)</code> registers a callable that receives and returns <code>WorkflowState</code>, <code>add_edge</code> defines fixed transitions, and <code>add_conditional_edge(source, condition, mapping)</code> selects the target according to the decision function's return value. The assembly order is <code>build(state_schema=WorkflowState)</code>, <code>validate()</code>, <code>compile(checkpointer=saver)</code>; the entry is fixed at <code>parse_script</code> and the endpoint is <code>END</code>.</p>
 <p>Conditional edges use 8 decision states: <code>success</code>, <code>valid</code>, <code>needs_retry</code>, <code>needs_repair</code>, <code>needs_human</code>, <code>needs_asset_edit</code>, <code>failed</code>, <code>abort</code>. When the quality review does not pass, the flow returns to <code>convert_prompt</code> for repair; the continuity check routes to parsing, splitting, cutting or conversion depending on the problem source; asset issues go to <code>needs_asset_edit</code>, where human intervention collects asset prompt edits and then reruns asset generation.</p>
@@ -196,7 +205,9 @@ story-shot-agent/
     end</div>
 
 <p>Each agent follows an "abstract base class + LLM implementation + rule implementation + factory" structure, and the public wrapper classes live in <code>neopen/agent/*_agent.py</code>. Two degradation paths are currently wired at runtime: prompt conversion falls back to the template converter when a single fragment fails, and video splitting falls back to rule-based splitting for the whole shot when an exception occurs. The rule-validation path of script parsing is implemented but its call is commented out, and <code>use_local_rules</code> is a reserved switch that must not be treated as a working capability. Asset generation only produces a plan while <code>image.default.enabled=false</code> and calls no image-generation API.</p>
-<h2>Adding an agent</h2>
+
+## Adding an agent
+
 <p>It is recommended to follow the existing structure and wire things up in three steps.</p>
 <p><strong>Create the subpackage.</strong> Add <code>my_agent/</code> under <code>neopen/agent/</code>, containing the abstract base class, LLM implementation, rule implementation, factory and Pydantic models. The base class extends <code>BaseAgent</code> (pure rules) or <code>BaseLLMAgent</code> (with LLM retry and cache interfaces).</p>
 
@@ -244,7 +255,8 @@ orchestrator.add_conditional_edge(
     E --&gt; F["Add YAML templates&lt;br/&gt;v1.x/zh and en"]
     F --&gt; G["pytest + run the pipeline standalone"]</div>
 
-<h2>Adding a prompt template</h2>
+## Adding a prompt template
+
 <p>Templates live in <code>neopen/prompts/v1.x/zh/</code>, with the English versions in <code>v1.x/en/</code>, one YAML file per agent. The top level always contains <code>version</code> and <code>changelog</code>, and each template section consists of the three fields <code>name</code>, <code>description</code> and <code>template</code>.</p>
 
 ```yaml
@@ -271,7 +283,9 @@ python scripts/migrate_prompt_templates_044.py --apply
 ```
 
 <p>When adding an agent, three places usually need to change together: the agent constructor, the dependency injection in <code>WorkflowNodes</code>, and the corresponding template key in YAML. Adding a template without calling code has no effect; adding code without a template fails on the first LLM call because no template is found.</p>
-<h2>Debugging</h2>
+
+## Debugging
+
 <p>Log level and format are configured in <code>config/logging.yaml</code>. Business code imports the module-level functions directly; there is no <code>set_level</code> module function and none is needed.</p>
 
 ```python
@@ -311,5 +325,7 @@ result = await pipeline.run_process(raw_script, shot_config)
 </tbody>
 </table>
 <p>For debugging that does not depend on an LLM, prefer the unit tests and mocks under <code>tests/unit</code>; when a runnable scenario is needed, pick the smallest example from <code>examples/sdk/01</code> to <code>08</code>, with asset handoff covered by <code>08_asset_handoff.py</code>. The repository has no mock-data module such as <code>penshot.agent.mock_data</code>.</p>
-<h2>Further reading</h2>
+
+## Further reading
+
 <p>For the inputs, outputs and failure handling of each workflow node see <a href="/docs/core-design/nodes">Workflow Nodes</a>; for checkpoints and recovery see <a href="/docs/core-design/checkpoint">Checkpoints and Recovery</a>; for API usage and deployment parameters see <a href="/docs/integrations/integration">Integration Guide</a> and <a href="/docs/getting-started/docker">Docker Deployment</a>. The source code and version history are authoritative in the <a href="https://github.com/neopen/story-shot-agent">GitHub repository</a>.</p>

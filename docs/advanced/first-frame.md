@@ -9,7 +9,8 @@ keywords: ["首帧","图生视频","image_to_video","image_prompt","motion_promp
 
 <blockquote>本页对应 v0.4.9 源码。PenShot 只输出首帧提示词、动作提示词与资产引用，不调用图片或视频接口。</blockquote>
 
-<h2>30 秒了解</h2>
+## 30 秒了解
+
 <table>
 <thead>
 <tr><th style="text-align:left">问题</th><th style="text-align:left">两段式的做法</th></tr>
@@ -23,7 +24,7 @@ keywords: ["首帧","图生视频","image_to_video","image_prompt","motion_promp
 </tbody>
 </table>
 
-<h2>快速上手：判断并消费首帧</h2>
+## 快速上手：判断并消费首帧
 
 ```python
 from penshot.api import create_penshot_agent
@@ -59,7 +60,8 @@ for package in route_plan["adapted_packages"]:
 
 <p>如果下游不自己生成首帧，也可以直接执行 <code>first_frame_instruction</code>，它已经把“先生成还是直接使用”写成了完整指令。</p>
 
-<h2>哪些片段会走两段式</h2>
+## 哪些片段会走两段式
+
 <p>路由节点在规则选型之前先做两段式判定。满足以下任一条件即可触发：</p>
 
 <table>
@@ -90,7 +92,8 @@ for package in route_plan["adapted_packages"]:
     S --&gt;|否| T2V</div>
 
 
-<h2>首帧提示词怎么拼</h2>
+## 首帧提示词怎么拼
+
 <p>首帧提示词由首帧构建器按固定顺序拼装，与角色三视图的“棚拍 turnaround”结构不同，因此不会直接复用三视图提示词。</p>
 
 <table>
@@ -121,7 +124,8 @@ neo-noir, cinematic, moody lighting
 
 <p>如果清洗后完全没有视觉内容，首帧会追加 <code>empty scene, no people</code>，避免画面只剩声音描述。纯广播、纯画外音片段通常落在这里。</p>
 
-<h2>静态截面与动作序列</h2>
+## 静态截面与动作序列
+
 <p>首帧只能承载“动作开始之前”的画面，否则文字模型和视频模型都会收到互相矛盾的信息。构建器会把片段描述切成两段：</p>
 
 <table>
@@ -138,7 +142,8 @@ neo-noir, cinematic, moody lighting
 
 <p>示例：片段描述“林然站在霓虹灯下，雨水顺着伞沿落下，随后他转身走进小巷”。第一个动作线索是“落下”，因此静态截面只保留“林然站在霓虹灯下”，后续内容全部进入 <code>motion_prompt</code>。如果片段本身就是动作开头，静态截面为空，首帧由景别、角色与场景构成。</p>
 
-<h2>资产引用的三种角色</h2>
+## 资产引用的三种角色
+
 <table>
 <thead>
 <tr><th style="text-align:left">role</th><th style="text-align:left">as_first_frame</th><th style="text-align:left">required</th><th style="text-align:left">用途</th></tr>
@@ -157,7 +162,8 @@ neo-noir, cinematic, moody lighting
 <li><code>asset_ref</code> 只承载下游回填清单中的场景首帧引用，不会写入角色三视图的图片地址，也不会回退使用契约中的旧引用。</li>
 </ul>
 
-<h2>first_frame_instruction 的两种形态</h2>
+## first_frame_instruction 的两种形态
+
 <table>
 <thead>
 <tr><th style="text-align:left">场景</th><th style="text-align:left">指令</th></tr>
@@ -171,7 +177,8 @@ neo-noir, cinematic, moody lighting
 
 <p>第二种形态是声明式指令：PenShot 不生成图片，只把“先生成、再驱动”的完整步骤交给下游。下游若已有自己的首帧生成策略，也可以忽略这段文字，直接使用 <code>image_prompt</code> 与 <code>motion_prompt</code>。</p>
 
-<h2>场景锚定：自动替换与阻断</h2>
+## 场景锚定：自动替换与阻断
+
 <p>片段所属场景是按“片段 → 镜头 → 契约场景”解析的，但文本里可能明确写了另一个地点。首帧资产与文本场景不一致时，路由会做一次确定性校验；对白引号内的内容不参与判断，场景地点词表覆盖常见中英文别名与同义称呼。同一地点的同族词（如咖啡店 / 咖啡厅 / 咖啡馆、街角 / 街景）会一并匹配，避免把正确地点判为冲突而阻断片段。</p>
 
 <table>
@@ -188,7 +195,8 @@ neo-noir, cinematic, moody lighting
 
 <p>自动替换时首帧提示词必须与替换后的资产同源，否则会出现“资产是教室、提示词写走廊”的自相矛盾。阻断片段会出现在 <code>route_plan.blocked_fragments</code>，下游不得将其放入渲染队列。</p>
 
-<h2>路由阶段的检查</h2>
+## 路由阶段的检查
+
 <p>路由完成后，Gate 1 对提示词包做结构与逻辑检查，资产约束检查再补充服装降级要求。片段级问题写入 <code>package.warnings</code> 并置位 <code>requires_special_attention</code>；跨片段问题写入 <code>route_plan.warnings</code>。这些告警默认不阻断渲染，只有场景锚定失败会把状态改为 <code>needs_manual_fix</code>。</p>
 
 <table>
@@ -206,7 +214,8 @@ neo-noir, cinematic, moody lighting
 </tbody>
 </table>
 
-<h2>排查常见问题</h2>
+## 排查常见问题
+
 <table>
 <thead>
 <tr><th style="text-align:left">现象</th><th style="text-align:left">原因与处理</th></tr>
@@ -221,7 +230,7 @@ neo-noir, cinematic, moody lighting
 </tbody>
 </table>
 
-<h2>验证与源码</h2>
+## 验证与源码
 
 ```bash
 pytest tests/unit/test_image_to_video_routing.py \

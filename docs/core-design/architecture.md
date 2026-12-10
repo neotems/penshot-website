@@ -7,7 +7,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>PenShot（<code>story-shot-agent</code>）是基于 LangGraph 的剧本分镜工作流：接入层接收剧本，任务层排队调度，<strong>八个业务节点</strong>顺序生成分镜提示词、资产计划与模型路由结果，四个控制节点负责循环计数、错误回退、人工干预与结果收口。当前版本 <strong>v0.4.9</strong>。</p>
 
-<h2>分层架构</h2>
+## 分层架构
+
 <p>系统按接入、任务、工作流、智能体、记忆五层划分，各层可独立降级；输出端由 WorkflowOutputFixer 修复片段序列后以 JSON 返回。</p>
 
 
@@ -87,7 +88,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 </tbody>
 </table>
 
-<h3>技术栈</h3>
+### 技术栈
+
 <table>
 <thead>
 <tr>
@@ -133,7 +135,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>调用方可选四种入口，但四者最终都收敛到 <code>TaskFactory</code>：Python API 适合脚本内嵌，REST API 适合服务化，MCP Server 面向智能体工具调用，CLI 用于本地调试。入口层不保存状态，任务进度统一由任务层回写。</p>
 
-<h2>节点构成</h2>
+## 节点构成
+
 <p>核心工作流包含八个业务节点与四个控制节点。业务节点生产内容；控制节点不生成内容，只做计数、路由、兜底与收口，因此不参与质量评分。</p>
 
 
@@ -316,7 +319,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>路由产物怎么消费见<a href="/docs/advanced/model-routing">模型路由</a>；资产计划与下游回填见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>；首帧与图生视频的两段式规则见<a href="/docs/advanced/first-frame">首帧与图生视频</a>。</p>
 
-<h2>工作流与决策路由</h2>
+## 工作流与决策路由
+
 <p>每个业务节点执行后由 <code>PipelineDecision</code> 收敛为八种状态，再由 LangGraph 条件边路由。</p>
 
 
@@ -429,7 +433,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>SUCCESS 与 VALID 都表示放行，区别在语义：SUCCESS 视为完全合格，VALID 表示存在可接受的轻微问题，带病继续但不携带修复参数。只有 NEEDS_REPAIR 才会把修复参数交给下一轮生成；NEEDS_RETRY 只重置当前节点，不修改输入。NEEDS_ASSET_EDIT 由人工干预触发，只允许修改资产提示词，不改变角色身份等锁定字段。</p>
 
-<h3>决策路由表</h3>
+### 决策路由表
+
 <table>
 <thead>
 <tr>
@@ -513,7 +518,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>GENERATE_OUTPUT 汇总各阶段产物后，由 WorkflowOutputFixer 对片段序列做结构修复，再序列化为 JSON 返回调用方。该层只做结构修复，不重新调用模型。</p>
 
-<h3>任务时序概览</h3>
+### 任务时序概览
+
 <p>一次任务从提交、入队、八阶段执行到结果回调的时序如下。图中省略 LOOP_CHECK 的逐次介入；任务状态经 TaskRepository 写入 Redis。</p>
 
 
@@ -586,7 +592,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
     API--&gt;&gt;User: 43. 返回分镜数据</div>
 
 
-<h2>三级循环防护</h2>
+## 三级循环防护
+
 <p>三个独立计数器分别约束节点自旋、阶段重试与全局预算，任一触顶即熔断。</p>
 
 <table>
@@ -699,7 +706,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p><code>node_max_loops</code> 防止节点在图内打转；<code>stage_max_retries</code> 只在该阶段质量不达标、需要携带修复参数重来时才递增。另有 <code>max_continuity_retries=3</code> 控制连续性修复循环。全局计数达到上限 80% 时输出 Warning 日志；触顶后不再重试。</p>
 
-<h2>任务队列与持久化</h2>
+## 任务队列与持久化
+
 <p>任务按 CRITICAL &gt; HIGH &gt; NORMAL &gt; LOW 入队，AsyncTaskProcessor 按优先级拉取，并受并发信号量约束。默认 <code>max_concurrent=10</code>、<code>queue_size=1000</code>；队列为普通 <code>list</code>，入队时有序插入，<code>cancel_task</code> 按 task_id 遍历删除。</p>
 
 <p>任务记录以 <code>task_id</code> 为主键，保存状态、当前阶段、进度、结果元信息与时间戳。状态从 PENDING 进入 PROCESSING，执行结束后写入结果；<code>recover_task(task_id)</code> 可将单个任务软重置为 PENDING、阶段置为 recovered、进度归零，用于人工重新投递。</p>
@@ -735,7 +743,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>启动时 <code>recover_pending_tasks(max_age_hours=2)</code> 筛选 PENDING / PROCESSING 且 2 小时内的任务，重建为 NORMAL 优先级并追加到队尾。恢复按任务起点重跑，不接检查点续跑；超窗任务不标记、不删除，等待 TTL 过期。检查点细节见<a href="/docs/core-design/checkpoint">检查点与恢复</a>。</p>
 
-<h2>质量修复闭环</h2>
+## 质量修复闭环
+
 <p>质量保障采用“轻前置检测 + 重最终检测”：节点内处理格式、时长、空值等本地问题，AUDIT_QUALITY 集中做规则与 LLM 深度审查，并将问题转换为修复参数。</p>
 
 <p>前置检测与最终审查分工明确：节点内检测只处理本节点能修复的格式、时长与空值问题，避免明显不合格的产物进入下游；AUDIT_QUALITY 读取完整提示词包与路由结果，规则检查与 LLM 深度审查合并后形成报告。修复成本高于一次生成，因此只有达到修复档位才回炉，轻微问题直接放行。</p>
@@ -775,12 +784,14 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>修复参数按 <code>PipelineNode</code> 写入 <code>state.domain.repair_params</code>，节点只读取自己的键；应用成功后清理实例状态。修复重试同时计入阶段级与全局级计数器，不会无限回炉。状态按严重度规则判定：有 ERROR → <code>FAILED</code>，有 CRITICAL → <code>CRITICAL_ISSUES</code>，两个 MAJOR 或一个 MAJOR 加两个 MODERATE → <code>MAJOR_ISSUES</code>，有 MODERATE → <code>MODERATE_ISSUES</code>，有 WARNING 或检查通过率低于 90% → <code>MINOR_ISSUES</code>，全清 → <code>PASSED</code>。评分为检查通过率减去违规扣分（INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100%，按数量封顶）。MINOR 且违规不超过 3 个时放行，FAILED 但分数 ≥80 同样放行；0.4.9 起，本轮修复已如实标记“无自动策略”的中度问题不再反复触发修复；critical 或 major 超过 2 条时置 <code>needs_human_review</code>。</p>
 
-<h2>错误处理</h2>
+## 错误处理
+
 <p>ERROR_HANDLER 定义七类错误（NETWORK / TIMEOUT / RATE_LIMIT / VALIDATION / CONFIG / BUSINESS / UNKNOWN）、四级严重度（LOW~CRITICAL）与六种动作（RETRY / DELAY_RETRY / REPAIR / HUMAN / ABORT / IGNORE）。回退目标按错误来源映射：审查或连续性失败→CONVERT_PROMPT；循环检查失败或未知来源→PARSE_SCRIPT。资产与路由来源未列入映射表，默认回退到 PARSE_SCRIPT。</p>
 
 <p>恢复策略由错误来源决定回退目标，由严重度决定是否需要人工；ABORT 不进入错误处理，直接结束图执行。错误处理节点自身也有循环上限，避免在回退与再失败之间反复。</p>
 
-<h3>关键默认值</h3>
+### 关键默认值
+
 <table>
 <thead>
 <tr>
@@ -850,7 +861,8 @@ keywords: ["PenShot 架构","LangGraph","工作流编排","状态机","决策路
 
 <p>以下问题均可在当前版本复现，部署前应逐项评估；标注为“未接通”的路径不会自动回退。</p>
 
-<h2>当前限制</h2>
+## 当前限制
+
 <table>
 <thead>
 <tr>
