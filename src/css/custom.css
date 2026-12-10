@@ -137,7 +137,7 @@ html[data-theme='dark'] .navbar {
 }
 
 .navbar__brand {
-  margin-right: 24px;
+  margin-right: 20px;
 }
 
 .navbar__logo {
@@ -151,6 +151,7 @@ html[data-theme='dark'] .navbar {
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .navbar__title::after {
@@ -164,46 +165,61 @@ html[data-theme='dark'] .navbar {
   color: var(--muted-2);
 }
 
+.navbar__items {
+  gap: 2px;
+}
+
+.navbar__items--right {
+  gap: 6px;
+  margin-left: 18px;
+}
+
+.navbar__item,
+.navbar__link {
+  white-space: nowrap;
+}
+
 .navbar__link {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--muted);
-  padding: 7px 11px;
-  border-radius: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  line-height: 1.5;
   transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
 }
 
 .navbar__link:hover {
   color: var(--ink);
-  background: var(--paper-3);
+  background: transparent;
 }
 
 .navbar__link--active {
   color: var(--ink);
+  background: transparent;
+}
+
+/* 主题切换：内置单按钮样式 */
+.navbar [class*='colorModeToggle'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.navbar [class*='colorModeToggle'] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  color: var(--muted);
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.navbar [class*='colorModeToggle'] button:hover {
+  color: var(--ink);
   background: var(--paper-3);
-}
-
-.navbar__link.navbar-cta {
-  margin-left: 10px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--paper);
-  font-weight: 600;
-  transition: background-color 0.15s var(--ease);
-}
-
-.navbar__link.navbar-cta:hover {
-  background: var(--ink-3);
-  color: var(--paper);
-}
-
-.navbar__items {
-  gap: 4px;
-}
-
-.navbar__items--right {
-  gap: 4px;
 }
 
 .header-github-link::before {
@@ -216,7 +232,8 @@ html[data-theme='dark'] .navbar {
 }
 
 .navbar__search-input {
-  height: 36px;
+  width: 200px;
+  height: 34px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper-2);
@@ -226,54 +243,6 @@ html[data-theme='dark'] .navbar {
 
 .navbar__search-input::placeholder {
   color: var(--muted-2);
-}
-
-/* --------------------------------------------------------------------------
-   Theme switcher
-   -------------------------------------------------------------------------- */
-
-.ps-theme-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--paper-2);
-}
-
-.ps-theme-switcher button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 26px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted-2);
-  cursor: pointer;
-  transition: color 0.15s var(--ease), background 0.15s var(--ease);
-}
-
-.ps-theme-switcher button:hover {
-  color: var(--ink);
-}
-
-.ps-theme-switcher button[aria-pressed='true'] {
-  background: var(--paper);
-  color: var(--amber-strong);
-  box-shadow: var(--shadow-sm);
-}
-
-html[data-theme='dark'] .ps-theme-switcher button[aria-pressed='true'] {
-  background: var(--paper-3);
-  color: var(--amber);
-}
-
-.ps-theme-switcher svg {
-  width: 15px;
-  height: 15px;
 }
 
 /* --------------------------------------------------------------------------
@@ -410,7 +379,7 @@ html[data-theme='dark'] .ps-theme-switcher button[aria-pressed='true'] {
 }
 
 /* --------------------------------------------------------------------------
-   Docs frame (content styling intentionally stays close to Docusaurus defaults)
+   Docs frame
    -------------------------------------------------------------------------- */
 
 .markdown h1 {
@@ -418,15 +387,47 @@ html[data-theme='dark'] .ps-theme-switcher button[aria-pressed='true'] {
 }
 
 .markdown h2 {
+  margin-top: 2.6rem;
   letter-spacing: -0.02em;
 }
 
+.markdown h3 {
+  margin-top: 2rem;
+  letter-spacing: -0.01em;
+}
+
+.markdown p {
+  line-height: 1.9;
+  margin-bottom: 1.15em;
+}
+
+.markdown li {
+  line-height: 1.85;
+}
+
+.markdown li > p {
+  margin-bottom: 0.5em;
+}
+
+.markdown blockquote {
+  line-height: 1.85;
+}
+
 .markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   font-size: 0.9rem;
+  line-height: 1.6;
 }
 
 .markdown table thead th {
   background: var(--paper-2);
+}
+
+.theme-doc-toc-desktop {
+  font-size: 0.82rem;
 }
 
 .theme-doc-sidebar-container {
@@ -704,6 +705,48 @@ body.no-scroll {
    Responsive frame
    -------------------------------------------------------------------------- */
 
+@media (max-width: 1280px) and (min-width: 997px) {
+  .navbar__link {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .navbar__items--right {
+    gap: 4px;
+    margin-left: 12px;
+  }
+
+  .navbar__search-input {
+    width: 160px;
+  }
+}
+
+@media (max-width: 1120px) and (min-width: 997px) {
+  .navbar__brand {
+    margin-right: 12px;
+  }
+
+  .navbar__search-input {
+    width: 130px;
+  }
+}
+
+@media (max-width: 1040px) and (min-width: 997px) {
+  .navbar__link {
+    padding: 6px 7px;
+    font-size: 12.5px;
+  }
+
+  .navbar__items--right {
+    gap: 2px;
+    margin-left: 8px;
+  }
+
+  .navbar__search-input {
+    width: 112px;
+  }
+}
+
 @media (max-width: 996px) {
   .navbar__inner {
     padding: 0 18px;
@@ -716,6 +759,10 @@ body.no-scroll {
 }
 
 @media (max-width: 640px) {
+  .navbar__title::after {
+    display: none;
+  }
+
   .ps-footer {
     padding: 48px 0 24px;
   }

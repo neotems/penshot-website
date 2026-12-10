@@ -87,16 +87,10 @@ const config: Config = {
       title: 'PenShot',
       logo: {alt: 'PenShot', src: 'img/logo-mark.svg', width: 30, height: 30},
       items: [
-        {to: '/', label: '首页', position: 'left', activeBaseRegex: '^/$'},
         {to: '/#features', label: '功能', position: 'left'},
         {to: '/#workflow', label: '工作流程', position: 'left'},
         {to: '/#integrations', label: '集成', position: 'left'},
-        {
-          to: '/docs/getting-started/quick-start',
-          label: '快速开始',
-          position: 'left',
-          className: 'navbar-cta',
-        },
+        {to: '/docs/getting-started/quick-start', label: '快速开始', position: 'left'},
         {to: '/docs/getting-started/overview', label: '文档', position: 'left'},
         {
           type: 'dropdown',
@@ -121,7 +115,6 @@ const config: Config = {
         },
         {type: 'docsVersionDropdown', position: 'right'},
         {type: 'localeDropdown', position: 'right'},
-        {type: 'custom-themeSwitcher', position: 'right'},
         {
           href: 'https://github.com/neopen/story-shot-agent',
           position: 'right',
@@ -132,7 +125,7 @@ const config: Config = {
     },
     colorMode: {
       defaultMode: 'light',
-      disableSwitch: true,
+      disableSwitch: false,
       respectPrefersColorScheme: true,
     },
     prism: {

@@ -189,6 +189,7 @@
 
 .penshot-home .hero {
   position: relative;
+  display: block;
   overflow: hidden;
   padding: 88px 0 0;
   background: var(--dark-bg);
@@ -464,7 +465,7 @@
   font-size: 10.5px;
   line-height: 1.75;
   color: #c3ccda;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .penshot-home .film-code .c-key {
@@ -1014,9 +1015,10 @@
 
 .penshot-home .shot-board__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--line);
   background: var(--paper-2);
@@ -1565,6 +1567,10 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .penshot-home .problem-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .penshot-home .problem-grid--four {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1616,8 +1622,14 @@
     font-size: 0.98rem;
   }
 
+  .penshot-home .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .penshot-home .hero-actions .btn {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+    width: 100%;
   }
 
   .penshot-home .film-frames {
@@ -1628,6 +1640,29 @@
   .penshot-home .film-code {
     margin: 10px 14px 14px;
     font-size: 9.5px;
+  }
+
+  .penshot-home .problem-grid,
+  .penshot-home .problem-grid--four,
+  .penshot-home .docs-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .penshot-home .shot {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .penshot-home .shot__thumb {
+    width: 38px;
+    height: 30px;
+  }
+
+  .penshot-home .shot-board__head,
+  .penshot-home .shot-board__code {
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   .penshot-home .workflow {
