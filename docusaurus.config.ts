@@ -88,7 +88,7 @@ const config: Config = {
       logo: {alt: 'PenShot', src: 'img/logo-mark.svg', width: 30, height: 30},
       items: [
         {to: '/#features', label: '功能', position: 'left'},
-        {to: '/#workflow', label: '工作流程', position: 'left'},
+        {to: '/#workflow', label: '流程', position: 'left'},
         {to: '/#integrations', label: '集成', position: 'left'},
         {to: '/docs/getting-started/quick-start', label: '快速开始', position: 'left'},
         {to: '/docs/getting-started/overview', label: '文档', position: 'left'},
@@ -98,8 +98,9 @@ const config: Config = {
           position: 'left',
           items: [
 			{label: 'HelpenX Hub', href: 'https://helpenx.com/'},
+			{label: 'NeoTask SDK', href: 'https://task.helpenx.com/'},
+            {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
             {label: '技术博客', href: 'https://pengline.cn'},
-			{label: 'NeoTask', href: 'https://task.helpenx.com/'},
             {
               label: '社区',
               href: 'https://github.com/neopen/story-shot-agent/discussions',
@@ -110,7 +111,6 @@ const config: Config = {
             },
             
             {label: 'PyPI', href: 'https://pypi.org/project/penshot/'},
-            {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
           ],
         },
         {type: 'docsVersionDropdown', position: 'right'},
