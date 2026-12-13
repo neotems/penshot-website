@@ -34,10 +34,18 @@ Version upgrades only require adjusting `versions.json`; external links and navi
 
 - [Architecture](./core-design/architecture.md): layering, directory responsibilities, dual orchestration, and dependency direction
 - [Shared contract](./core-design/contracts.md): `FilmPlan` structure, schema validation, and production semantic validation
+- [Domain models and vocabulary](./core-design/domain.md): planning policy, stages, task states, and workflow vocabulary
+- [Runtime assembly](./core-design/runtime.md): `CommunityRuntime`, port resolution, and capability negotiation
+- [Engine layer](./core-design/engine.md): port catalog, executors, Native pipeline, and workflow internals
+- [Agent layer](./core-design/agents.md): six agents with LLM/rule implementations and fallbacks
+- [Provider layer](./core-design/providers.md): LLM factory, cache, image generation, model adapter, and assets
+- [Execution harness](./core-design/harness.md): context, human decisions, config sanitization, and SSRF protection
+- [Plugin runtime](./core-design/plugin-runtime.md): registration, permissions, capabilities, enhancement, and port resolution
+- [Adapter layer](./core-design/adapters.md): internals of SDK, CLI, REST, MCP, and NeoTask
+- [Utilities and logging](./core-design/utilities.md): environment loading, paths, object conversion, hashing, and logging
 - [Workflow nodes](./core-design/nodes.md): 12 graph nodes, conditional edges, rollback, and loop guards
 - [Consistency and quality](./core-design/consistency.md): quality gates, continuity checks, and repair loops
 - [Checkpoints and recovery](./core-design/checkpoint.md): SQLite/in-memory checkpoints and recovery boundaries
-- [Runtime assembly](./core-design/runtime.md): `CommunityRuntime`, port resolution, and capability negotiation
 - [Developer guide](./core-design/dev-guide.md): local development, testing, and contract synchronization
 
 ## Advanced capabilities
