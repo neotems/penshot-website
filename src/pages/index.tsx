@@ -90,10 +90,17 @@ const docPaths: Record<string, string> = {
   overview: 'getting-started/overview',
   architecture: 'core-design/architecture',
   contracts: 'core-design/contracts',
+  domain: 'core-design/domain',
+  runtime: 'core-design/runtime',
+  engine: 'core-design/engine',
+  agents: 'core-design/agents',
+  providers: 'core-design/providers',
+  harness: 'core-design/harness',
+  'plugin-runtime': 'core-design/plugin-runtime',
+  adapters: 'core-design/adapters',
   consistency: 'core-design/consistency',
   checkpoint: 'core-design/checkpoint',
   nodes: 'core-design/nodes',
-  runtime: 'core-design/runtime',
   'dev-guide': 'core-design/dev-guide',
   'window-planning': 'advanced/window-planning',
   'asset-handoff': 'advanced/asset-handoff',
@@ -210,6 +217,18 @@ const docIcons: Record<string, React.ReactNode> = {
       <ellipse cx="12" cy="5" rx="8" ry="3" />
       <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
       <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+    </Icon>
+  ),
+  engine: (
+    <Icon size={17}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
+    </Icon>
+  ),
+  harness: (
+    <Icon size={17}>
+      <path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7Z" />
+      <path d="m9 12 2 2 4-4" />
     </Icon>
   ),
 };
@@ -404,12 +423,14 @@ const copy = {
       eyebrow: 'Documentation',
       title: '从快速开始到源码细节',
       text: '文档按使用路径组织：先跑通，再理解双编排与契约，然后掌握窗口、资产、路由与首帧，最后接入异步任务、插件与多端接口。',
-      all: '浏览全部 21 篇文档',
+      all: '浏览全部 29 篇文档',
       changelog: '查看更新日志',
       items: [
         {slug: 'quick-start', cat: '开始使用', title: '快速开始', body: '安装、配置 LLM，用 SDK 跑通第一次 FilmPlan 规划。'},
         {slug: 'architecture', cat: '核心设计', title: '整体架构', body: '分层、端口、依赖方向，以及 LangGraph 与 Native 双编排。'},
         {slug: 'contracts', cat: '核心设计', title: '共享契约', body: 'FilmPlan 1.0 的字段、时间轴语义与两级校验。'},
+        {slug: 'engine', cat: '核心设计', title: '引擎层', body: '端口目录、执行器、Native 流水线与 LangGraph 内部组件。'},
+        {slug: 'harness', cat: '核心设计', title: '执行治理层', body: '上下文、人工决策、配置清洗与 SSRF 防护。'},
         {slug: 'nodes', cat: '核心设计', title: '工作流节点', body: '十二个图节点、八态决策路由与三级循环防护。'},
         {slug: 'window-planning', cat: '进阶能力', title: '窗口规划', body: '按场景索引处理长剧本，用连续性上下文衔接窗口。'},
         {slug: 'asset-handoff', cat: '进阶能力', title: '资产计划与交接', body: 'asset_plan 与 asset_manifest：让下游生成资产再安全接回。'},
@@ -617,12 +638,14 @@ const copy = {
       eyebrow: 'Documentation',
       title: 'From quick start to source details',
       text: 'Organized by usage path: get running, understand the dual orchestration and contract, then master windows, assets, routing and first frames, and finally async tasks, plugins and integrations.',
-      all: 'Browse all 21 docs',
+      all: 'Browse all 29 docs',
       changelog: 'View changelog',
       items: [
         {slug: 'quick-start', cat: 'Getting started', title: 'Quick start', body: 'Install, configure an LLM and produce your first FilmPlan with the SDK.'},
         {slug: 'architecture', cat: 'Core design', title: 'Architecture', body: 'Layers, ports, dependency direction and the LangGraph / Native dual orchestration.'},
         {slug: 'contracts', cat: 'Core design', title: 'Shared contract', body: 'FilmPlan 1.0 fields, timeline semantics and two-stage validation.'},
+        {slug: 'engine', cat: 'Core design', title: 'Engine layer', body: 'Port catalog, executors, Native pipeline and LangGraph internals.'},
+        {slug: 'harness', cat: 'Core design', title: 'Execution harness', body: 'Context, human decisions, request sanitization and SSRF protection.'},
         {slug: 'nodes', cat: 'Core design', title: 'Workflow nodes', body: 'Twelve graph nodes, eight decision states and three-level loop protection.'},
         {slug: 'window-planning', cat: 'Advanced', title: 'Window planning', body: 'Process long scripts by scene index and bridge windows with continuity context.'},
         {slug: 'asset-handoff', cat: 'Advanced', title: 'Asset plan and handoff', body: 'asset_plan and asset_manifest: generate assets downstream and bind them back safely.'},

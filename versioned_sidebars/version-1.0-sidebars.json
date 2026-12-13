@@ -21,10 +21,18 @@
       "items": [
         "core-design/architecture",
         "core-design/contracts",
+        "core-design/domain",
+        "core-design/runtime",
+        "core-design/engine",
+        "core-design/agents",
+        "core-design/providers",
+        "core-design/harness",
+        "core-design/plugin-runtime",
+        "core-design/adapters",
+        "core-design/utilities",
         "core-design/nodes",
         "core-design/consistency",
         "core-design/checkpoint",
-        "core-design/runtime",
         "core-design/dev-guide"
       ]
     },
