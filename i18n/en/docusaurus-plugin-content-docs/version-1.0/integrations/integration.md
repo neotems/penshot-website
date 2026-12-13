@@ -79,7 +79,7 @@ agent = create_penshot_agent(
 | `batch_breakdown_async(...)` | `list[PenshotResult]` | Batch, asynchronous |
 | `get_queue_status()` | dict | Queue status |
 | `get_stats()` | dict | Statistics |
-| `set_max_concurrent(n)` | None | Adjust concurrency dynamically |
+| `set_max_concurrent(n)` | None | Set concurrency; runtime changes raise `NotImplementedError` under NeoTask |
 | `shutdown()` | None | Waits for tasks, then shuts down |
 
 `breakdown_script_async` parameters:
@@ -261,6 +261,8 @@ Common `ShotConfig` fields:
 ## Related documentation
 
 - [Shared Contracts](../core-design/contracts.md)
+- [Command Line](./cli.md)
+- [Async Tasks (NeoTask)](./neotask.md)
 - [MCP Service](./mcp.md)
 - [Plugin Development](./plugins.md)
 - [Docker Deployment](../getting-started/docker.md)

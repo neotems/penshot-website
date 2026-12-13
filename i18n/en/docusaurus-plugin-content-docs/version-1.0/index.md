@@ -35,6 +35,7 @@ Version upgrades only require adjusting `versions.json`; external links and navi
 - [Architecture](./core-design/architecture.md): layering, directory responsibilities, dual orchestration, and dependency direction
 - [Shared contract](./core-design/contracts.md): `FilmPlan` structure, schema validation, and production semantic validation
 - [Domain models and vocabulary](./core-design/domain.md): planning policy, stages, task states, and workflow vocabulary
+- [Capabilities and negotiation](./core-design/capabilities.md): capability declarations, version matching, and plugin priority
 - [Runtime assembly](./core-design/runtime.md): `CommunityRuntime`, port resolution, and capability negotiation
 - [Engine layer](./core-design/engine.md): port catalog, executors, Native pipeline, and workflow internals
 - [Agent layer](./core-design/agents.md): six agents with LLM/rule implementations and fallbacks
@@ -59,6 +60,8 @@ Version upgrades only require adjusting `versions.json`; external links and navi
 ## Integrations and interfaces
 
 - [Integration guide](./integrations/integration.md): Python SDK, CLI, REST, and response structures
+- [Command line](./integrations/cli.md): commands, options, sync/async modes, and batch files
+- [Async tasks](./integrations/neotask.md): queue, priority, batches, approvals, and recovery
 - [MCP service](./integrations/mcp.md): 7 MCP tools and client configuration
 - [Plugin development](./integrations/plugins.md): manifest, capabilities, ports, and `FilmPlan` enhancement
 
