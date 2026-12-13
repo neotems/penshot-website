@@ -34,10 +34,18 @@ PenShot（`story-shot-agent`）是一套面向短剧本的**可验证分镜规�
 
 - [整体架构](./core-design/architecture.md)：分层、目录职责、双编排与依赖方向
 - [共享契约](./core-design/contracts.md)：`FilmPlan` 结构、Schema 校验与生产语义校验
+- [领域模型与词表](./core-design/domain.md)：规划策略、阶段、任务状态与工作流词表
+- [运行时装配](./core-design/runtime.md)：`CommunityRuntime`、端口解析、能力协商
+- [引擎层](./core-design/engine.md)：端口目录、执行器、Native 流水线与工作流内部组件
+- [智能体层](./core-design/agents.md)：六个智能体的 LLM/规则双实现与降级
+- [提供者层](./core-design/providers.md)：LLM 工厂、缓存、文生图、模型适配与资产
+- [执行治理层](./core-design/harness.md)：上下文、人工决策、配置清洗与 SSRF 防护
+- [插件运行时](./core-design/plugin-runtime.md)：注册、权限、能力、增强与端口解析
+- [接入适配层](./core-design/adapters.md)：SDK、CLI、REST、MCP 与 NeoTask 的内部职责
+- [公共工具与日志](./core-design/utilities.md)：环境加载、路径、对象转换、哈希与日志配置
 - [工作流节点](./core-design/nodes.md)：12 个图节点、条件边、回滚与循环防护
 - [一致性与质量](./core-design/consistency.md)：质量门禁、连续性检查与修复回路
 - [检查点与恢复](./core-design/checkpoint.md)：SQLite/内存检查点、恢复边界
-- [运行时装配](./core-design/runtime.md)：`CommunityRuntime`、端口解析、能力协商
 - [开发者指南](./core-design/dev-guide.md)：本地开发、测试与契约同步
 
 ## 进阶能力
