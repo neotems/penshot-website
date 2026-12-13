@@ -36,6 +36,7 @@ const copy = {
           {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
           {label: '问题反馈', href: 'https://github.com/neopen/story-shot-agent/issues'},
           {label: '技术博客', href: 'https://pengline.cn'},
+          {label: '联系邮箱', href: 'mailto:neopen.dev@gmail.com'},
         ],
       },
     ],
@@ -74,6 +75,7 @@ const copy = {
           {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
           {label: 'Issues', href: 'https://github.com/neopen/story-shot-agent/issues'},
           {label: 'Blog', href: 'https://pengline.cn'},
+          {label: 'Contact email', href: 'mailto:neopen.dev@gmail.com'},
         ],
       },
     ],
@@ -119,7 +121,10 @@ export default function Footer(): JSX.Element {
                     </li>
                   ) : (
                     <li key={link.label}>
-                      <a href={link.href} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={link.href}
+                        target={link.href.startsWith('http') ? '_blank' : undefined}
+                        rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}>
                         {link.label}
                       </a>
                     </li>
