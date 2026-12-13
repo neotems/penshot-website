@@ -89,18 +89,21 @@ const docPaths: Record<string, string> = {
   'quick-start': 'getting-started/quick-start',
   overview: 'getting-started/overview',
   architecture: 'core-design/architecture',
+  contracts: 'core-design/contracts',
   consistency: 'core-design/consistency',
   checkpoint: 'core-design/checkpoint',
   nodes: 'core-design/nodes',
-  'core-implementation': 'core-design/core-implementation',
+  runtime: 'core-design/runtime',
   'dev-guide': 'core-design/dev-guide',
+  'window-planning': 'advanced/window-planning',
   'asset-handoff': 'advanced/asset-handoff',
   'model-routing': 'advanced/model-routing',
   'first-frame': 'advanced/first-frame',
+  'human-in-the-loop': 'advanced/human-in-the-loop',
   integration: 'integrations/integration',
   mcp: 'integrations/mcp',
-  memory: 'knowledge/memory',
-  'rag-knowledge-base': 'knowledge/rag-knowledge-base',
+  plugins: 'integrations/plugins',
+  'context-retrieval': 'knowledge/context-retrieval',
   changelog: 'getting-started/changelog',
   docker: 'getting-started/docker',
 };
@@ -169,6 +172,46 @@ const docIcons: Record<string, React.ReactNode> = {
       <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
     </Icon>
   ),
+  contracts: (
+    <Icon size={17}>
+      <path d="M6 2h9l4 4v16H6Z" />
+      <path d="M14 2v5h5" />
+      <path d="M9 13h7M9 17h7" />
+    </Icon>
+  ),
+  nodes: (
+    <Icon size={17}>
+      <circle cx="6" cy="6" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <circle cx="12" cy="18" r="2.5" />
+      <path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6" />
+    </Icon>
+  ),
+  'window-planning': (
+    <Icon size={17}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M9 4v16" />
+    </Icon>
+  ),
+  'human-in-the-loop': (
+    <Icon size={17}>
+      <circle cx="10" cy="8" r="3" />
+      <path d="M4 20a6 6 0 0 1 12 0" />
+      <path d="m16 13 2 2 4-4" />
+    </Icon>
+  ),
+  plugins: (
+    <Icon size={17}>
+      <path d="M9 3h6v4a2 2 0 0 0 4 0h2v6h-4a2 2 0 0 0 0 4v4H9v-4a2 2 0 0 0-4 0H3V9h4a2 2 0 0 0 0-4H3V3h6Z" />
+    </Icon>
+  ),
+  'context-retrieval': (
+    <Icon size={17}>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+      <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+    </Icon>
+  ),
 };
 
 const copy = {
@@ -186,10 +229,10 @@ const copy = {
       github: 'GitHub',
       meta: ['Apache-2.0 License', 'Python 3.10+', 'pip install penshot'],
       stats: [
-        {num: '8', unit: ' 个', label: '业务节点，12 个注册节点'},
+        {num: '12', unit: ' 个', label: 'LangGraph 节点，条件边回滚'},
         {num: '5', unit: ' 秒', label: '片段粒度，适配主流模型'},
-        {num: '3', unit: ' 层', label: '短期 / 中期 / 长期记忆'},
-        {num: '3', unit: ' 种', label: 'SDK / REST / MCP 接入'},
+        {num: '1.0', unit: '', label: 'FilmPlan 契约，双重校验'},
+        {num: '4', unit: ' 种', label: 'SDK / CLI / REST / MCP 接入'},
       ],
     },
     why: {
@@ -240,14 +283,14 @@ const copy = {
     capabilities: {
       eyebrow: 'Capabilities',
       title: '为分镜而生的工程能力',
-      text: '不只是一个提示词模板：记忆、检索、资产、路由、审查与多协议接入，都在同一条链路里。',
+      text: '不只是一个提示词模板：上下文、检索、资产、路由、审查与多协议接入，都在同一条链路里。',
       consistency: {
         title: '一致性契约，守住跨片段连贯',
         body: '解析阶段建立一致性契约，资产计划固定角色、道具与场景外观；转换阶段把契约与连续性注释注入每个片段，审查与守护阶段再按规则校验并回流修复。',
         rows: [
           ['一致性契约 · 全局元数据', 'contract'],
           ['资产计划 · 角色 / 道具 / 场景', 'assets'],
-          ['长期记忆 · 向量语义检索', 'Chroma'],
+          ['短期上下文 · 本地词法检索', 'lexical'],
           ['连续性守护 · 修复路由', 'guardian'],
         ],
       },
@@ -301,11 +344,11 @@ const copy = {
       eyebrow: 'Integrations',
       title: '从 SDK 到容器，接进你的工作流',
       text: '可以嵌入自有服务，作为独立服务运行，或挂给支持 MCP 的 IDE 与 Agent 客户端。',
-      note: '还提供 LangGraph 节点与 A2A 示例，详见',
+      note: '还提供同步 SDK、异步任务与插件扩展，详见',
       link: '集成指南',
       tabs: [
-        {id: 'sdk', icon: 'SDK', title: 'Python SDK', body: '嵌入自有服务，3 行代码提交任务'},
-        {id: 'rest', icon: 'API', title: 'REST API', body: '/api/v1 下的 17 个端点，开箱即用'},
+        {id: 'sdk', icon: 'SDK', title: 'Python SDK', body: '嵌入自有服务，一次调用拿到 FilmPlan'},
+        {id: 'rest', icon: 'API', title: 'REST API', body: '/api/v1 下的 20+ 个端点，开箱即用'},
         {id: 'mcp', icon: 'MCP', title: 'MCP Server', body: '7 个工具，接入 Claude Desktop / Cursor'},
         {id: 'docker', icon: 'Docker', title: 'Docker 部署', body: '官方镜像启动 REST 服务，内置健康检查'},
       ],
@@ -360,19 +403,20 @@ const copy = {
     docs: {
       eyebrow: 'Documentation',
       title: '从快速开始到源码细节',
-      text: '文档按使用路径组织：先跑通，再理解架构与节点，然后掌握资产、路由与首帧，最后接入记忆与检索能力。',
-      all: '浏览全部 17 篇文档',
+      text: '文档按使用路径组织：先跑通，再理解双编排与契约，然后掌握窗口、资产、路由与首帧，最后接入异步任务、插件与多端接口。',
+      all: '浏览全部 21 篇文档',
       changelog: '查看更新日志',
       items: [
-        {slug: 'quick-start', cat: '开始使用', title: '快速开始', body: '安装、配置 .env，跑通第一个《雨中的约定》分镜任务。'},
-        {slug: 'architecture', cat: '核心设计', title: '技术架构', body: '十二节点状态机、八态决策路由与三级循环防护的完整拆解。'},
-        {slug: 'consistency', cat: '核心设计', title: '一致性策略', body: '一致性契约、资产锚点与修复回路如何压制角色漂移。'},
-        {slug: 'asset-handoff', cat: '进阶能力', title: '资产计划与交接', body: 'asset_plan、references 与 asset_manifest：让下游生成资产再安全接回。'},
-        {slug: 'model-routing', cat: '进阶能力', title: '模型路由', body: '五个模型的能力对比、规则优先级与可解释的 route_plan。'},
-        {slug: 'first-frame', cat: '进阶能力', title: '首帧与图生视频', body: '静态首帧 + 动作驱动：关键文字与角色一致性的两段式生成。'},
-        {slug: 'integration', cat: '集成与接口', title: '集成指南', body: 'SDK、REST 与 MCP 三条路径的边界与用法，另附 LangGraph、A2A 示例。'},
-        {slug: 'mcp', cat: '集成与接口', title: 'MCP 服务', body: '七个工具、手写 JSON-RPC 与双传输的实现细节。'},
-        {slug: 'rag-knowledge-base', cat: '检索与记忆', title: '知识库与检索', body: '模板召回、剧本分块、跨剧本复用与检索链路的当前实现。'},
+        {slug: 'quick-start', cat: '开始使用', title: '快速开始', body: '安装、配置 LLM，用 SDK 跑通第一次 FilmPlan 规划。'},
+        {slug: 'architecture', cat: '核心设计', title: '整体架构', body: '分层、端口、依赖方向，以及 LangGraph 与 Native 双编排。'},
+        {slug: 'contracts', cat: '核心设计', title: '共享契约', body: 'FilmPlan 1.0 的字段、时间轴语义与两级校验。'},
+        {slug: 'nodes', cat: '核心设计', title: '工作流节点', body: '十二个图节点、八态决策路由与三级循环防护。'},
+        {slug: 'window-planning', cat: '进阶能力', title: '窗口规划', body: '按场景索引处理长剧本，用连续性上下文衔接窗口。'},
+        {slug: 'asset-handoff', cat: '进阶能力', title: '资产计划与交接', body: 'asset_plan 与 asset_manifest：让下游生成资产再安全接回。'},
+        {slug: 'model-routing', cat: '进阶能力', title: '模型路由', body: '能力注册表、规则优先级与可解释的 route_plan。'},
+        {slug: 'human-in-the-loop', cat: '进阶能力', title: '人工介入与审批', body: '暂停、七种决策与 REST 审批接口的完整闭环。'},
+        {slug: 'integration', cat: '集成与接口', title: '集成指南', body: 'SDK、CLI、REST 三条路径的接口、返回结构与错误码。'},
+        {slug: 'plugins', cat: '集成与接口', title: '插件开发', body: '清单、能力、权限、FilmPlan 增强与端口提供者。'},
       ],
     },
     cta: {
@@ -398,10 +442,10 @@ const copy = {
       github: 'GitHub',
       meta: ['Apache-2.0 License', 'Python 3.10+', 'pip install penshot'],
       stats: [
-        {num: '8', unit: '', label: 'business nodes among 12 registered nodes'},
+        {num: '12', unit: '', label: 'LangGraph nodes with conditional rollback'},
         {num: '5', unit: 's', label: 'fragment granularity for mainstream models'},
-        {num: '3', unit: '', label: 'memory layers: short, mid and long term'},
-        {num: '3', unit: '', label: 'integration paths: SDK, REST and MCP'},
+        {num: '1.0', unit: '', label: 'FilmPlan contract with dual validation'},
+        {num: '4', unit: '', label: 'integration paths: SDK, CLI, REST and MCP'},
       ],
     },
     why: {
@@ -452,14 +496,14 @@ const copy = {
     capabilities: {
       eyebrow: 'Capabilities',
       title: 'Engineering built for storyboards',
-      text: 'Not a prompt template: memory, retrieval, assets, routing, auditing and multi-protocol access all live in one pipeline.',
+      text: 'Not a prompt template: context, retrieval, assets, routing, auditing and multi-protocol access all live in one pipeline.',
       consistency: {
         title: 'A consistency contract keeps fragments coherent',
         body: 'Parsing builds the contract; the asset plan fixes character, prop and scene looks; conversion injects the contract into every fragment; audit and guard validate and route repairs.',
         rows: [
           ['Consistency contract · global metadata', 'contract'],
           ['Asset plan · character / prop / scene', 'assets'],
-          ['Long-term memory · vector retrieval', 'Chroma'],
+          ['Short-term context · local lexical retrieval', 'lexical'],
           ['Continuity guard · repair routing', 'guardian'],
         ],
       },
@@ -517,7 +561,7 @@ const copy = {
       link: 'integration guide',
       tabs: [
         {id: 'sdk', icon: 'SDK', title: 'Python SDK', body: 'Embed in your service; submit a task in 3 lines'},
-        {id: 'rest', icon: 'API', title: 'REST API', body: '17 endpoints under /api/v1, ready to use'},
+        {id: 'rest', icon: 'API', title: 'REST API', body: '20+ endpoints under /api/v1, ready to use'},
         {id: 'mcp', icon: 'MCP', title: 'MCP Server', body: '7 tools for Claude Desktop / Cursor'},
         {id: 'docker', icon: 'Docker', title: 'Docker deployment', body: 'Official image with built-in health checks'},
       ],
@@ -572,19 +616,20 @@ const copy = {
     docs: {
       eyebrow: 'Documentation',
       title: 'From quick start to source details',
-      text: 'Organized by usage path: get running, understand architecture and nodes, master assets, routing and first frames, then connect memory and retrieval.',
-      all: 'Browse all 17 docs',
+      text: 'Organized by usage path: get running, understand the dual orchestration and contract, then master windows, assets, routing and first frames, and finally async tasks, plugins and integrations.',
+      all: 'Browse all 21 docs',
       changelog: 'View changelog',
       items: [
-        {slug: 'quick-start', cat: 'Getting started', title: 'Quick start', body: 'Install, configure .env and run the first "Promise in the Rain" task.'},
-        {slug: 'architecture', cat: 'Core design', title: 'Architecture', body: 'The twelve-node state machine, eight-state routing and three-level loop protection.'},
-        {slug: 'consistency', cat: 'Core design', title: 'Consistency strategy', body: 'How the contract, asset anchors and repair loop suppress character drift.'},
-        {slug: 'asset-handoff', cat: 'Advanced', title: 'Asset plan and handoff', body: 'asset_plan, references and asset_manifest: generate assets downstream and bind them back safely.'},
-        {slug: 'model-routing', cat: 'Advanced', title: 'Model routing', body: 'Capability comparison across five models, rule priority and an explainable route_plan.'},
-        {slug: 'first-frame', cat: 'Advanced', title: 'First frame and image-to-video', body: 'Static first frame + motion: two-stage generation for on-screen text and character coherence.'},
-        {slug: 'integration', cat: 'Integration', title: 'Integration guide', body: 'Boundaries and usage for SDK, REST and MCP, plus LangGraph and A2A examples.'},
-        {slug: 'mcp', cat: 'Integration', title: 'MCP server', body: 'Seven tools, hand-written JSON-RPC and dual transports.'},
-        {slug: 'rag-knowledge-base', cat: 'Retrieval & memory', title: 'Knowledge base and retrieval', body: 'Template recall, script chunking, cross-script reuse and the current retrieval pipeline.'},
+        {slug: 'quick-start', cat: 'Getting started', title: 'Quick start', body: 'Install, configure an LLM and produce your first FilmPlan with the SDK.'},
+        {slug: 'architecture', cat: 'Core design', title: 'Architecture', body: 'Layers, ports, dependency direction and the LangGraph / Native dual orchestration.'},
+        {slug: 'contracts', cat: 'Core design', title: 'Shared contract', body: 'FilmPlan 1.0 fields, timeline semantics and two-stage validation.'},
+        {slug: 'nodes', cat: 'Core design', title: 'Workflow nodes', body: 'Twelve graph nodes, eight decision states and three-level loop protection.'},
+        {slug: 'window-planning', cat: 'Advanced', title: 'Window planning', body: 'Process long scripts by scene index and bridge windows with continuity context.'},
+        {slug: 'asset-handoff', cat: 'Advanced', title: 'Asset plan and handoff', body: 'asset_plan and asset_manifest: generate assets downstream and bind them back safely.'},
+        {slug: 'model-routing', cat: 'Advanced', title: 'Model routing', body: 'Capability registry, rule priority and an explainable route_plan.'},
+        {slug: 'human-in-the-loop', cat: 'Advanced', title: 'Human review', body: 'Pause, seven decisions and the REST approval protocol end to end.'},
+        {slug: 'integration', cat: 'Integration', title: 'Integration guide', body: 'SDK, CLI and REST interfaces, response shapes and error codes.'},
+        {slug: 'plugins', cat: 'Integration', title: 'Plugin development', body: 'Manifests, capabilities, permissions, FilmPlan enhancers and port providers.'},
       ],
     },
     cta: {
@@ -602,18 +647,16 @@ const codePanels = {
   'zh-Hans': {
     sdk: (
       <>
-        <span className="c-key">from</span> penshot.api <span className="c-key">import</span> create_penshot_agent{'\n\n'}
-        agent = create_penshot_agent(max_concurrent=<span className="c-num">5</span>){'\n\n'}
+        <span className="c-key">import</span> penshot{'\n\n'}
         script = <span className="c-str">&quot;早晨，一个女孩在咖啡馆读书，阳光透过窗户…&quot;</span>
-        {'\n'}task_id = agent.breakdown_script_async(script){'\n\n'}
-        result = agent.wait_for_result(task_id){'\n'}
-        <span className="c-fn">print</span>(result.data[<span className="c-str">&quot;instructions&quot;</span>][<span className="c-str">&quot;project_info&quot;</span>])
+        {'\n'}film_plan = penshot.plan(script){'\n\n'}
+        <span className="c-fn">print</span>(film_plan.model_dump_json(by_alias=<span className="c-key">True</span>, indent=<span className="c-num">2</span>))
       </>
     ),
     rest: (
       <>
         <span className="c-com"># 启动服务</span>
-        {'\n'}story-shot-agent serve-rest --port <span className="c-num">8000</span>
+        {'\n'}penshot serve-rest --port <span className="c-num">8000</span>
         {'\n\n'}
         <span className="c-com"># 提交分镜任务</span>
         {'\n'}curl -X POST http://localhost:<span className="c-num">8000</span>/api/v1/storyboard \{'\n'}
@@ -647,18 +690,16 @@ const codePanels = {
   en: {
     sdk: (
       <>
-        <span className="c-key">from</span> penshot.api <span className="c-key">import</span> create_penshot_agent{'\n\n'}
-        agent = create_penshot_agent(max_concurrent=<span className="c-num">5</span>){'\n\n'}
+        <span className="c-key">import</span> penshot{'\n\n'}
         script = <span className="c-str">&quot;Morning. A girl reads in a cafe as sunlight falls through the window…&quot;</span>
-        {'\n'}task_id = agent.breakdown_script_async(script){'\n\n'}
-        result = agent.wait_for_result(task_id){'\n'}
-        <span className="c-fn">print</span>(result.data[<span className="c-str">&quot;instructions&quot;</span>][<span className="c-str">&quot;project_info&quot;</span>])
+        {'\n'}film_plan = penshot.plan(script){'\n\n'}
+        <span className="c-fn">print</span>(film_plan.model_dump_json(by_alias=<span className="c-key">True</span>, indent=<span className="c-num">2</span>))
       </>
     ),
     rest: (
       <>
         <span className="c-com"># Start the service</span>
-        {'\n'}story-shot-agent serve-rest --port <span className="c-num">8000</span>
+        {'\n'}penshot serve-rest --port <span className="c-num">8000</span>
         {'\n\n'}
         <span className="c-com"># Submit a storyboard task</span>
         {'\n'}curl -X POST http://localhost:<span className="c-num">8000</span>/api/v1/storyboard \{'\n'}
@@ -852,12 +893,12 @@ export default function Home(): JSX.Element {
 
           <div className="tech-strip" aria-label="Technology stack">
             <span>LangGraph</span>
-            <span>LlamaIndex</span>
-            <span>Chroma</span>
+            <span>Pydantic</span>
+            <span>NeoTask</span>
             <span>Redis</span>
             <span>FastAPI</span>
             <span>OpenAI · Qwen · DeepSeek · Ollama</span>
-            <span>Sora · Veo · Runway · Kling</span>
+            <span>Runway · Kling · Luma · Sora · Pika</span>
           </div>
 
           <section className="section" id="features">

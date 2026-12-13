@@ -20,10 +20,11 @@
       "collapsed": false,
       "items": [
         "core-design/architecture",
+        "core-design/contracts",
         "core-design/nodes",
         "core-design/consistency",
         "core-design/checkpoint",
-        "core-design/core-implementation",
+        "core-design/runtime",
         "core-design/dev-guide"
       ]
     },
@@ -33,9 +34,11 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
+        "advanced/window-planning",
         "advanced/asset-handoff",
         "advanced/model-routing",
-        "advanced/first-frame"
+        "advanced/first-frame",
+        "advanced/human-in-the-loop"
       ]
     },
     {
@@ -45,7 +48,8 @@
       "collapsed": false,
       "items": [
         "integrations/integration",
-        "integrations/mcp"
+        "integrations/mcp",
+        "integrations/plugins"
       ]
     },
     {
@@ -54,8 +58,7 @@
       "collapsible": true,
       "collapsed": false,
       "items": [
-        "knowledge/memory",
-        "knowledge/rag-knowledge-base"
+        "knowledge/context-retrieval"
       ]
     }
   ]
