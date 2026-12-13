@@ -128,14 +128,12 @@ The community edition does not provide a scheduler that "automatically splits an
 
 ## Recommended Flow
 
-```mermaid
-flowchart LR
-    A[Parse the whole script] --> B[Select windows by scene heading]
-    B --> C[Call plan for window 1]
-    C --> D[Extract end state]
-    D --> E[Call plan for window 2]
-    E --> F[Merge and validate]
-```
+<div class="mermaid">flowchart LR
+    A[Parse the whole script] --&gt; B[Select windows by scene heading]
+    B --&gt; C[Call plan for window 1]
+    C --&gt; D[Extract end state]
+    D --&gt; E[Call plan for window 2]
+    E --&gt; F[Merge and validate]</div>
 
 1. First parse the whole script with rules or an LLM to confirm the scene count and headings.
 2. Split windows by scene index, avoiding cuts in the middle of actions or dialogue.

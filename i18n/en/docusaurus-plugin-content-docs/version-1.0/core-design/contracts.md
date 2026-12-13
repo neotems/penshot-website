@@ -117,13 +117,11 @@ Constraints:
 
 There is a gate both before and after output:
 
-```mermaid
-flowchart LR
-    A[Assemble FilmPlan] --> B[JSON Schema validation]
-    B --> C[Production semantic validation]
-    C --> D[Pro extension validation]
-    D --> E[Return or persist]
-```
+<div class="mermaid">flowchart LR
+    A[Assemble FilmPlan] --&gt; B[JSON Schema validation]
+    B --&gt; C[Production semantic validation]
+    C --&gt; D[Pro extension validation]
+    D --&gt; E[Return or persist]</div>
 
 ### 1. JSON Schema validation
 

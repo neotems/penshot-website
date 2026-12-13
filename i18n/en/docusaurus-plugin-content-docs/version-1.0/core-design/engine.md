@@ -73,23 +73,21 @@ Executes a list of Stages in order and provides:
 
 `NativeCommunityPipeline` chains only the community core Stages, without depending on LangGraph, a task queue, checkpoints, or artifact persistence.
 
-```mermaid
-flowchart LR
-    A[create_film_plan] --> B[before enhancement]
-    B --> C[Script parsing]
-    C --> D[Window slicing]
-    D --> E[Write parsing view]
-    E --> F[Write character knowledge]
-    F --> G[Shot planning]
-    G --> H[Fragment splitting]
-    H --> I[Prompt conversion]
-    I --> J[Write prompt knowledge]
-    J --> K[Quality audit]
-    K --> L[Continuity check]
-    L --> M[Cross-window state merge]
-    M --> N[after enhancement]
-    N --> O[Return FilmPlan]
-```
+<div class="mermaid">flowchart LR
+    A[create_film_plan] --&gt; B[before enhancement]
+    B --&gt; C[Script parsing]
+    C --&gt; D[Window slicing]
+    D --&gt; E[Write parsing view]
+    E --&gt; F[Write character knowledge]
+    F --&gt; G[Shot planning]
+    G --&gt; H[Fragment splitting]
+    H --&gt; I[Prompt conversion]
+    I --&gt; J[Write prompt knowledge]
+    J --&gt; K[Quality audit]
+    K --&gt; L[Continuity check]
+    L --&gt; M[Cross-window state merge]
+    M --&gt; N[after enhancement]
+    N --&gt; O[Return FilmPlan]</div>
 
 Key behaviors:
 

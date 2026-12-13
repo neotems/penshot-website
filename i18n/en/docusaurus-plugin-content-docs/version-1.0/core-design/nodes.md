@@ -10,28 +10,26 @@ The LangGraph workflow consists of **12 nodes**: 8 business nodes, 3 control nod
 
 ## Graph structure
 
-```mermaid
-flowchart LR
-    P[parse_script] --> A[generate_assets]
-    A --> S[segment_shot]
-    S --> V[split_video]
-    V --> C[convert_prompt]
-    C --> R[route_model]
-    R --> Q[audit_quality]
-    Q --> K[continuity_check]
-    K --> L[loop_check]
-    L --> O[generate_output]
-    Q -. repair/retry .-> S
-    Q -. retry .-> C
-    K -. by source stage .-> S
-    K -. by source stage .-> V
-    K -. by source stage .-> C
-    S -. failure .-> E[error_handler]
-    Q -. failure .-> E
-    E -. human .-> H[human_intervention]
-    H -. continue/retry/repair .-> S
-    O --> END[(END)]
-```
+<div class="mermaid">flowchart LR
+    P[parse_script] --&gt; A[generate_assets]
+    A --&gt; S[segment_shot]
+    S --&gt; V[split_video]
+    V --&gt; C[convert_prompt]
+    C --&gt; R[route_model]
+    R --&gt; Q[audit_quality]
+    Q --&gt; K[continuity_check]
+    K --&gt; L[loop_check]
+    L --&gt; O[generate_output]
+    Q -. repair/retry .-&gt; S
+    Q -. retry .-&gt; C
+    K -. by source stage .-&gt; S
+    K -. by source stage .-&gt; V
+    K -. by source stage .-&gt; C
+    S -. failure .-&gt; E[error_handler]
+    Q -. failure .-&gt; E
+    E -. human .-&gt; H[human_intervention]
+    H -. continue/retry/repair .-&gt; S
+    O --&gt; END[(END)]</div>
 
 ## Business nodes
 

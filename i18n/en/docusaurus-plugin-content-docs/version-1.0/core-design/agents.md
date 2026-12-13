@@ -120,14 +120,12 @@ The continuity check does not depend on an LLM and its results are reproducible;
 
 ## Collaboration boundaries
 
-```mermaid
-flowchart LR
-    A[Script parsing] --> B[Shot planning] --> C[Fragment splitting] --> D[Prompt generation] --> E[Quality audit] --> F[Continuity check]
-    A --> G[Consistency contract]
-    G --> C
-    G --> D
-    G --> F
-```
+<div class="mermaid">flowchart LR
+    A[Script parsing] --&gt; B[Shot planning] --&gt; C[Fragment splitting] --&gt; D[Prompt generation] --&gt; E[Quality audit] --&gt; F[Continuity check]
+    A --&gt; G[Consistency contract]
+    G --&gt; C
+    G --&gt; D
+    G --&gt; F</div>
 
 | Constraint | Description |
 | --- | --- |

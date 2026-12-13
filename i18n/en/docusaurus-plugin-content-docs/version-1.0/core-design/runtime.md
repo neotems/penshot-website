@@ -10,18 +10,16 @@ sidebar_position: 6
 
 ## Assembly Flow
 
-```mermaid
-flowchart TB
-    A[Call penshot.plan] --> B[Resolve planning_engine port]
-    B --> C[Construct CommunityRuntime]
-    C --> D[Resolve knowledge / memory / cache / model_adapter]
-    C --> E[Capability negotiation]
-    C --> F[Select PlanningEngine]
-    F --> G[CreateShotPlan]
-    G --> H[Execute via ExecutionPort]
-    H --> I[LangGraph or Native]
-    I --> J[CommunityEngine builds Stage]
-```
+<div class="mermaid">flowchart TB
+    A[Call penshot.plan] --&gt; B[Resolve planning_engine port]
+    B --&gt; C[Construct CommunityRuntime]
+    C --&gt; D[Resolve knowledge / memory / cache / model_adapter]
+    C --&gt; E[Capability negotiation]
+    C --&gt; F[Select PlanningEngine]
+    F --&gt; G[CreateShotPlan]
+    G --&gt; H[Execute via ExecutionPort]
+    H --&gt; I[LangGraph or Native]
+    I --&gt; J[CommunityEngine builds Stage]</div>
 
 ## Port Resolution Priority
 

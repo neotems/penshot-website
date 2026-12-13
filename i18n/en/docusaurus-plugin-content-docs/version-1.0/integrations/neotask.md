@@ -46,22 +46,20 @@ result = agent.wait_for_result(task_id, timeout=300)
 
 ## Task lifecycle
 
-```mermaid
-stateDiagram-v2
-    [*] --> pending
-    pending --> scheduled: Enqueued
-    scheduled --> running: Claimed by a worker
-    running --> waiting: Waiting for human approval
-    waiting --> scheduled: Approval signal submitted
-    running --> success: Completed
-    running --> failed: Failed
-    scheduled --> cancelled: Cancelled
-    running --> cancelled: Cancelled
-    waiting --> cancelled: Cancelled
-    success --> [*]
-    failed --> [*]
-    cancelled --> [*]
-```
+<div class="mermaid">stateDiagram-v2
+    [*] --&gt; pending
+    pending --&gt; scheduled: Enqueued
+    scheduled --&gt; running: Claimed by a worker
+    running --&gt; waiting: Waiting for human approval
+    waiting --&gt; scheduled: Approval signal submitted
+    running --&gt; success: Completed
+    running --&gt; failed: Failed
+    scheduled --&gt; cancelled: Cancelled
+    running --&gt; cancelled: Cancelled
+    waiting --&gt; cancelled: Cancelled
+    success --&gt; [*]
+    failed --&gt; [*]
+    cancelled --&gt; [*]</div>
 
 | State | Meaning |
 | --- | --- |

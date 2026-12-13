@@ -95,21 +95,19 @@ Continuity checks run in the `continuity_check` node and cover six classes of pr
 
 ## Repair Loop
 
-```mermaid
-flowchart LR
-    A[continuity_check] --> B{Any issues?}
-    B -->|None| C[loop_check]
-    B -->|Fixable| D[Generate repair parameters]
-    D --> E{Source stage}
-    E -->|Shot| F[segment_shot]
-    E -->|Fragment| G[split_video]
-    E -->|Prompt| H[convert_prompt]
-    F --> A
-    G --> A
-    H --> A
-    B -->|Severe/exhausted| I[human_intervention]
-    B -->|Not auto-fixable| C
-```
+<div class="mermaid">flowchart LR
+    A[continuity_check] --&gt; B{Any issues?}
+    B --&gt;|None| C[loop_check]
+    B --&gt;|Fixable| D[Generate repair parameters]
+    D --&gt; E{Source stage}
+    E --&gt;|Shot| F[segment_shot]
+    E --&gt;|Fragment| G[split_video]
+    E --&gt;|Prompt| H[convert_prompt]
+    F --&gt; A
+    G --&gt; A
+    H --&gt; A
+    B --&gt;|Severe/exhausted| I[human_intervention]
+    B --&gt;|Not auto-fixable| C</div>
 
 Key behaviors:
 

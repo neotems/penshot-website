@@ -20,18 +20,16 @@ sidebar_position: 10
 
 ## Request flow
 
-```mermaid
-flowchart TB
-    A[SDK / CLI / REST / MCP] --> B[Parameter parsing and validation]
-    B --> C[Request configuration sanitization]
-    C --> D{Synchronous?}
-    D -->|Yes| E[CommunityRuntime / plan_to_breakdown]
-    D -->|No| F[TaskFactory]
-    F --> G[NeoTask queue]
-    G --> H[MultiAgentPipeline]
-    E --> I[FilmPlan]
-    H --> J[PenshotResult + compatibility view]
-```
+<div class="mermaid">flowchart TB
+    A[SDK / CLI / REST / MCP] --&gt; B[Parameter parsing and validation]
+    B --&gt; C[Request configuration sanitization]
+    C --&gt; D{Synchronous?}
+    D --&gt;|Yes| E[CommunityRuntime / plan_to_breakdown]
+    D --&gt;|No| F[TaskFactory]
+    F --&gt; G[NeoTask queue]
+    G --&gt; H[MultiAgentPipeline]
+    E --&gt; I[FilmPlan]
+    H --&gt; J[PenshotResult + compatibility view]</div>
 
 ## SDK
 

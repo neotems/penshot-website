@@ -63,20 +63,17 @@ You can enter the number directly or type the decision name.
 
 REST, MCP, and the task-based SDK use NeoTask's pause/resume protocol:
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant W as Workflow
     participant N as NeoTask
     participant C as Console/REST
-
-    W->>N: request_decision(context)
-    N->>N: set task to waiting, save checkpoint
-    N-->>W: raise a suspension signal
-    C->>N: signal(task_id, decision)
-    N->>N: requeue the task
-    N->>W: resume from checkpoint
-    W->>W: route by decision
-```
+    W-&gt;&gt;N: request_decision(context)
+    N-&gt;&gt;N: set task to waiting, save checkpoint
+    N--&gt;&gt;W: raise a suspension signal
+    C-&gt;&gt;N: signal(task_id, decision)
+    N-&gt;&gt;N: requeue the task
+    N-&gt;&gt;W: resume from checkpoint
+    W-&gt;&gt;W: route by decision</div>
 
 - The task status becomes `waiting`.
 - The approval context contains `intervention_id`, `signal`, the current stage, errors, and retry information.

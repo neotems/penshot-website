@@ -127,14 +127,12 @@ Template recall results are injected into prompt generation as references; they 
 
 ## Position in the workflow
 
-```mermaid
-flowchart LR
-    A[Script parsing] --> B[Write to script knowledge base]
-    B --> C[Shot/fragment planning]
-    C --> D[Template lexical recall]
-    D --> E[Prompt generation]
-    E --> F[Quality and continuity review]
-```
+<div class="mermaid">flowchart LR
+    A[Script parsing] --&gt; B[Write to script knowledge base]
+    B --&gt; C[Shot/fragment planning]
+    C --&gt; D[Template lexical recall]
+    D --&gt; E[Prompt generation]
+    E --&gt; F[Quality and continuity review]</div>
 
 - The parsing stage writes to the knowledge base.
 - The prompt stage reads template and scene recall results.

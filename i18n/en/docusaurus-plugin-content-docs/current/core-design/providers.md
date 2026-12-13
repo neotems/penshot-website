@@ -134,15 +134,13 @@ For the three modes of asset generation and the handoff flow, see [Asset Plan an
 
 ## Selection and injection
 
-```mermaid
-flowchart TB
-    A[CommunityRuntime] --> B{Explicit injection?}
-    B -->|Yes| C[Use the caller's implementation]
-    B -->|No| D{Provided by a plugin?}
-    D -->|Yes| E[Use the plugin port]
-    D -->|No| F[Community default implementation]
-    F --> G[LLM / Cache / Image / Adapter / Assets]
-```
+<div class="mermaid">flowchart TB
+    A[CommunityRuntime] --&gt; B{Explicit injection?}
+    B --&gt;|Yes| C[Use the caller's implementation]
+    B --&gt;|No| D{Provided by a plugin?}
+    D --&gt;|Yes| E[Use the plugin port]
+    D --&gt;|No| F[Community default implementation]
+    F --&gt; G[LLM / Cache / Image / Adapter / Assets]</div>
 
 | Scenario | Recommendation |
 | --- | --- |

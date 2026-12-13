@@ -165,14 +165,12 @@ for package in packages:
 
 ## Recommended Handoff Order
 
-```mermaid
-flowchart LR
-    A[PenShot planning] --> B[Read asset_plan]
-    B --> C[Downstream generates assets]
-    C --> D[Construct asset_manifest]
-    D --> E[Backfill and rerun or continue]
-    E --> F[Generate video by asset_ref]
-```
+<div class="mermaid">flowchart LR
+    A[PenShot planning] --&gt; B[Read asset_plan]
+    B --&gt; C[Downstream generates assets]
+    C --&gt; D[Construct asset_manifest]
+    D --&gt; E[Backfill and rerun or continue]
+    E --&gt; F[Generate video by asset_ref]</div>
 
 1. First run planning once to obtain the `asset_plan`.
 2. Downstream generates only the necessary assets according to `usage`, avoiding wasteful full generation.

@@ -43,16 +43,14 @@ What it solves is not "generating video directly", but the step most prone to er
 
 ## Dual orchestration modes
 
-```mermaid
-flowchart LR
-    A[Call entry] --> B{pipeline}
-    B -->|auto without window/cross-round context| C[LangGraph workflow]
-    B -->|auto with scene_range / continuity_context| D[Native fast path]
-    B -->|langgraph| C
-    B -->|native| D
-    C --> E[FilmPlan]
-    D --> E
-```
+<div class="mermaid">flowchart LR
+    A[Call entry] --&gt; B{pipeline}
+    B --&gt;|auto without window/cross-round context| C[LangGraph workflow]
+    B --&gt;|auto with scene_range / continuity_context| D[Native fast path]
+    B --&gt;|langgraph| C
+    B --&gt;|native| D
+    C --&gt; E[FilmPlan]
+    D --&gt; E</div>
 
 - **LangGraph**: the default full orchestration; node-level retries, quality repair loops, human pauses, and checkpoint recovery are all handled by the state graph.
 - **Native**: executes in a fixed sequence of stages, suitable for scenarios that need low overhead, such as window planning (`scene_range`) and cross-round continuity (`continuity_context`).
@@ -60,19 +58,17 @@ flowchart LR
 
 ## Default planning pipeline
 
-```mermaid
-flowchart LR
-    A[Normalize screenplay] --> B[Script parsing]
-    B --> C[Context building]
-    C --> D[Asset anchors]
-    D --> E[Shot planning]
-    E --> F[Fragment splitting]
-    F --> G[Prompt generation]
-    G --> H[Model routing]
-    H --> I[Quality audit]
-    I --> J[Continuity check]
-    J --> K[FilmPlan validation]
-```
+<div class="mermaid">flowchart LR
+    A[Normalize screenplay] --&gt; B[Script parsing]
+    B --&gt; C[Context building]
+    C --&gt; D[Asset anchors]
+    D --&gt; E[Shot planning]
+    E --&gt; F[Fragment splitting]
+    F --&gt; G[Prompt generation]
+    G --&gt; H[Model routing]
+    H --&gt; I[Quality audit]
+    I --&gt; J[Continuity check]
+    J --&gt; K[FilmPlan validation]</div>
 
 ## Community and Pro edition boundaries
 

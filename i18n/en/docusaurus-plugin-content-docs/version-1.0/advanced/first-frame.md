@@ -10,16 +10,14 @@ Image-to-video models need a static first frame and then generate video from a m
 
 ## Two-Stage Generation
 
-```mermaid
-flowchart LR
-    A[Fragment prompt] --> B[Static first-frame prompt]
-    B --> C[Text-to-image]
-    C --> D[First-frame image]
-    A --> E[Motion prompt]
-    D --> F[Image-to-video]
-    E --> F
-    F --> G[Video fragment]
-```
+<div class="mermaid">flowchart LR
+    A[Fragment prompt] --&gt; B[Static first-frame prompt]
+    B --&gt; C[Text-to-image]
+    C --&gt; D[First-frame image]
+    A --&gt; E[Motion prompt]
+    D --&gt; F[Image-to-video]
+    E --&gt; F
+    F --&gt; G[Video fragment]</div>
 
 | Stage | Input | Output |
 | --- | --- | --- |

@@ -114,11 +114,9 @@ Provider configuration supports both flat and `default` / `fallback` nested stru
 
 `ssrf.py` targets external outbound requests such as `callback_url` and works in three layers:
 
-```mermaid
-flowchart LR
-    A[Static URL validation] --> B[DNS resolution and public address validation]
-    B --> C[Issue the request from the pinned, validated IP]
-```
+<div class="mermaid">flowchart LR
+    A[Static URL validation] --&gt; B[DNS resolution and public address validation]
+    B --&gt; C[Issue the request from the pinned, validated IP]</div>
 
 ### Static validation
 

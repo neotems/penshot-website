@@ -10,8 +10,7 @@ The 1.0 architecture has only two goals: **keep the core planning logic independ
 
 ## Layered structure
 
-```mermaid
-flowchart TB
+<div class="mermaid">flowchart TB
     subgraph Entry[Access layer adapters]
         SDK[Python SDK]
         CLI[CLI]
@@ -19,14 +18,12 @@ flowchart TB
         MCP[MCP]
         TASK[NeoTask task execution]
     end
-
     subgraph App[Application layer]
         FACADE[penshot.plan]
         RUNTIME[CommunityRuntime]
         ENGINE[CommunityEngine]
         EXEC[CreateShotPlan / ExecutionPort]
     end
-
     subgraph Ports[Port layer engine.ports]
         P1[PlanningEngine]
         P2[KnowledgePort]
@@ -36,7 +33,6 @@ flowchart TB
         P6[TaskRuntimePort]
         P7[StageFactoryPort]
     end
-
     subgraph Impl[Implementation layer]
         LG[LangGraph Workflow]
         NATIVE[NativeCommunityPipeline]
@@ -45,19 +41,16 @@ flowchart TB
         HARNESS[harness]
         PLUGINS[plugins]
     end
-
     subgraph Core[Domain and contract core]
         CONTRACT[FilmPlan contract]
         DOMAIN[Planning policy / stages / task state]
         VALID[Schema and production semantic validation]
     end
-
-    Entry --> App
-    App --> Ports
-    Ports --> Impl
-    Impl --> Core
-    Plugins[plugins SPI] -.-> Ports
-```
+    Entry --&gt; App
+    App --&gt; Ports
+    Ports --&gt; Impl
+    Impl --&gt; Core
+    Plugins[plugins SPI] -.-&gt; Ports</div>
 
 ## Module responsibilities
 
@@ -92,27 +85,24 @@ Constraints:
 
 ## The flow of a synchronous planning run
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant C as Caller
     participant F as penshot.plan
     participant R as CommunityRuntime
     participant E as PlanningEngine
     participant X as CreateShotPlan
     participant P as Orchestration implementation
-
-    C->>F: script + policy
-    F->>F: Resolve the plugin planning_engine port
-    F->>R: Build the runtime
-    R->>R: Resolve knowledge/memory/cache/model_adapter
-    R->>E: Select the engine by pipeline
-    R->>X: execute(PlanningRequest)
-    X->>E: plan(request)
-    E->>P: LangGraph or Native
-    P-->>E: FilmPlan
-    E-->>X: FilmPlan
-    X-->>C: FilmPlan
-```
+    C-&gt;&gt;F: script + policy
+    F-&gt;&gt;F: Resolve the plugin planning_engine port
+    F-&gt;&gt;R: Build the runtime
+    R-&gt;&gt;R: Resolve knowledge/memory/cache/model_adapter
+    R-&gt;&gt;E: Select the engine by pipeline
+    R-&gt;&gt;X: execute(PlanningRequest)
+    X-&gt;&gt;E: plan(request)
+    E-&gt;&gt;P: LangGraph or Native
+    P--&gt;&gt;E: FilmPlan
+    E--&gt;&gt;X: FilmPlan
+    X--&gt;&gt;C: FilmPlan</div>
 
 `CreateShotPlan` is the application-layer use case; it hands the `PlanningRequest` to `PlanningEngine` and controls the execution mode through `ExecutionPort` (inline execution by default).
 
@@ -142,17 +132,15 @@ Selection rules:
 
 ## Two entry paths: synchronous and asynchronous
 
-```mermaid
-flowchart LR
+<div class="mermaid">flowchart LR
     subgraph Sync[Synchronous]
-        A[penshot.plan] --> B[CommunityRuntime] --> C[CreateShotPlan] --> D[LangGraph / Native]
+        A[penshot.plan] --&gt; B[CommunityRuntime] --&gt; C[CreateShotPlan] --&gt; D[LangGraph / Native]
     end
     subgraph Async[Asynchronous]
-        E[REST / MCP / PenshotFunction] --> F[TaskFactory] --> G[NeoTask TaskPool] --> H[MultiAgentPipeline]
+        E[REST / MCP / PenshotFunction] --&gt; F[TaskFactory] --&gt; G[NeoTask TaskPool] --&gt; H[MultiAgentPipeline]
     end
-    D --> I[FilmPlan]
-    H --> J[FilmPlan + compatibility view]
-```
+    D --&gt; I[FilmPlan]
+    H --&gt; J[FilmPlan + compatibility view]</div>
 
 - The synchronous entry returns `FilmPlan` directly, and errors are raised as exceptions.
 - The asynchronous entry returns a `task_id`, which is consumed through status, result, approval, and recovery interfaces.

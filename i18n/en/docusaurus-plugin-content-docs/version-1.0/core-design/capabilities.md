@@ -71,23 +71,21 @@ Negotiation results are visible through `runtime.capability_resolution`, which m
 
 ## Negotiation rules
 
-```mermaid
-flowchart TB
-    A[Capability requirements] --> B{Provided by a plugin?}
-    B -->|Yes and version matches| C[source=plugin]
-    B -->|Yes but version mismatch| D[Continue checking the community]
-    B -->|No| D
-    D --> E{Provided by the community?}
-    E -->|Yes and version matches| F[source=community]
-    E -->|Yes but version mismatch| G[incompatible]
-    E -->|No| H{Does the plugin provide another version?}
-    H -->|Yes| G
-    H -->|No| I[missing]
-    C --> J[Success]
-    F --> J
-    G --> K[CapabilityNegotiationError]
-    I --> K
-```
+<div class="mermaid">flowchart TB
+    A[Capability requirements] --&gt; B{Provided by a plugin?}
+    B --&gt;|Yes and version matches| C[source=plugin]
+    B --&gt;|Yes but version mismatch| D[Continue checking the community]
+    B --&gt;|No| D
+    D --&gt; E{Provided by the community?}
+    E --&gt;|Yes and version matches| F[source=community]
+    E --&gt;|Yes but version mismatch| G[incompatible]
+    E --&gt;|No| H{Does the plugin provide another version?}
+    H --&gt;|Yes| G
+    H --&gt;|No| I[missing]
+    C --&gt; J[Success]
+    F --&gt; J
+    G --&gt; K[CapabilityNegotiationError]
+    I --&gt; K</div>
 
 Key behaviors:
 
@@ -203,14 +201,12 @@ Requirements:
 
 ## Capabilities and Stages together
 
-```mermaid
-flowchart LR
-    A[required_capabilities] --> B[Negotiation]
-    B -->|plugin| C[Capability handler]
-    B -->|community| D[Community Stage]
-    C --> E[FilmPlan]
-    D --> E
-```
+<div class="mermaid">flowchart LR
+    A[required_capabilities] --&gt; B[Negotiation]
+    B --&gt;|plugin| C[Capability handler]
+    B --&gt;|community| D[Community Stage]
+    C --&gt; E[FilmPlan]
+    D --&gt; E</div>
 
 - A capability answers "is it available".
 - `stage_factory` answers "how execution is replaced".

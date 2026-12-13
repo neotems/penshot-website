@@ -23,25 +23,23 @@ For the plugin development guide, see [Plugin Development](../integrations/plugi
 
 ## Registration flow
 
-```mermaid
-flowchart TB
-    A[register plugin] --> B[Validate object shape]
-    B --> C[Manifest JSON Schema]
-    C --> D[Compatibility validation]
-    D --> E{Already registered?}
-    E -->|Yes| F[Duplicate registration error]
-    E -->|No| G{Enabled?}
-    G -->|No| H[Skip]
-    G -->|Yes| I[configure]
-    I --> J[Inject PluginServices]
-    J --> K[Collect capabilities/enhancers/ports]
-    K --> L{Conflict?}
-    L -->|Yes| M[Roll back and raise error]
-    L -->|No| N[Write index]
-    N --> O[startup]
-    O -->|Failure| P[Roll back registration]
-    O -->|Success| Q[Activate]
-```
+<div class="mermaid">flowchart TB
+    A[register plugin] --&gt; B[Validate object shape]
+    B --&gt; C[Manifest JSON Schema]
+    C --&gt; D[Compatibility validation]
+    D --&gt; E{Already registered?}
+    E --&gt;|Yes| F[Duplicate registration error]
+    E --&gt;|No| G{Enabled?}
+    G --&gt;|No| H[Skip]
+    G --&gt;|Yes| I[configure]
+    I --&gt; J[Inject PluginServices]
+    J --&gt; K[Collect capabilities/enhancers/ports]
+    K --&gt; L{Conflict?}
+    L --&gt;|Yes| M[Roll back and raise error]
+    L --&gt;|No| N[Write index]
+    N --&gt; O[startup]
+    O --&gt;|Failure| P[Roll back registration]
+    O --&gt;|Success| Q[Activate]</div>
 
 ### Validation order
 

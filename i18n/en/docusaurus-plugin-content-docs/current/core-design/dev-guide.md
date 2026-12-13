@@ -158,6 +158,7 @@ Common log fields:
 ## Documentation and Commits
 
 - Documentation lives in the website repository `penshot-website`, and the version snapshot is `versioned_docs/version-1.0`.
+- The site uses CommonMark, so Mermaid diagrams must be written as raw HTML `<div class="mermaid">…</div>`; `mermaid` code fences are rendered as ordinary code blocks.
 - Commit by feature, and use Conventional Commits for commit messages.
 - Any contract, behavior, or interface change must be accompanied by documentation and changelog updates.
 - Before committing, at minimum run `ruff check`, `ruff format --check`, and the relevant tests.

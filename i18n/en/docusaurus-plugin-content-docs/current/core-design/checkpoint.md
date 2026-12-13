@@ -66,22 +66,19 @@ config = ShotConfig(
 
 ## Lifecycle
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant P as Workflow
     participant F as CheckpointerFactory
     participant C as WorkflowCheckpointer
     participant S as Saver
-
-    P->>F: get_or_create(script_id, task_id, config)
-    F->>C: create or reuse
-    C->>C: determine mode and directory
-    C->>S: get_saver()
-    P->>S: graph.invoke(state, config)
-    P->>C: cleanup_old_checkpoints()
-    P->>F: release(script_id, task_id)
-    F->>C: close()
-```
+    P-&gt;&gt;F: get_or_create(script_id, task_id, config)
+    F-&gt;&gt;C: create or reuse
+    C-&gt;&gt;C: determine mode and directory
+    C-&gt;&gt;S: get_saver()
+    P-&gt;&gt;S: graph.invoke(state, config)
+    P-&gt;&gt;C: cleanup_old_checkpoints()
+    P-&gt;&gt;F: release(script_id, task_id)
+    F-&gt;&gt;C: close()</div>
 
 - The same `script_id + task_id` reuses the same instance, preventing duplicate creation under concurrency.
 - The instance is released and the connection closed when the task finishes or fails.
