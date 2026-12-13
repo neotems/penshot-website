@@ -2,6 +2,9 @@ import React, {useEffect, useState} from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
+import versions from '../../versions.json';
+
+const DOCS = `/docs/v${versions[0]}`;
 
 type IconProps = {size?: number; sw?: number; children: React.ReactNode};
 
@@ -313,7 +316,7 @@ const copy = {
           id: 'sdk',
           file: 'python · sdk',
           foot: [
-            {label: '快速开始', to: '/docs/getting-started/quick-start'},
+            {label: '快速开始', to: `${DOCS}/getting-started/quick-start`},
             {label: '完整示例', href: 'https://github.com/neopen/story-shot-agent/tree/main/examples'},
           ],
         },
@@ -321,7 +324,7 @@ const copy = {
           id: 'rest',
           file: 'bash · rest api',
           foot: [
-            {label: 'REST 接口参考', to: '/docs/integrations/integration'},
+            {label: 'REST 接口参考', to: `${DOCS}/integrations/integration`},
             {label: '源码仓库', href: 'https://github.com/neopen/story-shot-agent'},
           ],
         },
@@ -329,16 +332,16 @@ const copy = {
           id: 'mcp',
           file: 'bash · mcp server',
           foot: [
-            {label: 'MCP 服务文档', to: '/docs/integrations/mcp'},
-            {label: '7 个工具契约', to: '/docs/integrations/mcp'},
+            {label: 'MCP 服务文档', to: `${DOCS}/integrations/mcp`},
+            {label: '7 个工具契约', to: `${DOCS}/integrations/mcp`},
           ],
         },
         {
           id: 'docker',
           file: 'bash · docker',
           foot: [
-            {label: 'Docker 部署文档', to: '/docs/getting-started/docker'},
-            {label: 'Compose、Redis 与持久化', to: '/docs/getting-started/docker'},
+            {label: 'Docker 部署文档', to: `${DOCS}/getting-started/docker`},
+            {label: 'Compose、Redis 与持久化', to: `${DOCS}/getting-started/docker`},
           ],
         },
       ],
@@ -525,7 +528,7 @@ const copy = {
           id: 'sdk',
           file: 'python · sdk',
           foot: [
-            {label: 'Quick start', to: '/docs/getting-started/quick-start'},
+            {label: 'Quick start', to: `${DOCS}/getting-started/quick-start`},
             {label: 'Full example', href: 'https://github.com/neopen/story-shot-agent/tree/main/examples'},
           ],
         },
@@ -533,7 +536,7 @@ const copy = {
           id: 'rest',
           file: 'bash · rest api',
           foot: [
-            {label: 'REST reference', to: '/docs/integrations/integration'},
+            {label: 'REST reference', to: `${DOCS}/integrations/integration`},
             {label: 'Source repo', href: 'https://github.com/neopen/story-shot-agent'},
           ],
         },
@@ -541,16 +544,16 @@ const copy = {
           id: 'mcp',
           file: 'bash · mcp server',
           foot: [
-            {label: 'MCP docs', to: '/docs/integrations/mcp'},
-            {label: '7 tool contracts', to: '/docs/integrations/mcp'},
+            {label: 'MCP docs', to: `${DOCS}/integrations/mcp`},
+            {label: '7 tool contracts', to: `${DOCS}/integrations/mcp`},
           ],
         },
         {
           id: 'docker',
           file: 'bash · docker',
           foot: [
-            {label: 'Docker docs', to: '/docs/getting-started/docker'},
-            {label: 'Compose, Redis and persistence', to: '/docs/getting-started/docker'},
+            {label: 'Docker docs', to: `${DOCS}/getting-started/docker`},
+            {label: 'Compose, Redis and persistence', to: `${DOCS}/getting-started/docker`},
           ],
         },
       ],
@@ -752,10 +755,10 @@ export default function Home(): JSX.Element {
                   </h1>
                   <p className="hero-sub">{t.hero.sub}</p>
                   <div className="hero-actions">
-                    <Link className="btn btn--accent btn--lg" to="/docs/getting-started/quick-start">
+                    <Link className="btn btn--accent btn--lg" to={`${DOCS}/getting-started/quick-start`}>
                       {t.hero.primary} {icons.arrowRight}
                     </Link>
-                    <Link className="btn btn--on-dark btn--lg" to="/docs/getting-started/overview">
+                    <Link className="btn btn--on-dark btn--lg" to={`${DOCS}/getting-started/overview`}>
                       {t.hero.secondary}
                     </Link>
                     <a
@@ -902,7 +905,7 @@ export default function Home(): JSX.Element {
               </div>
               <p className="doc-deck" style={{marginTop: 20, fontSize: 13, color: 'var(--muted)'}}>
                 {t.workflow.note}{' '}
-                <Link className="text-link" to="/docs/core-design/architecture">
+                <Link className="text-link" to={`${DOCS}/core-design/architecture`}>
                   {t.workflow.link} {icons.arrowRight}
                 </Link>
               </p>
@@ -1017,7 +1020,7 @@ export default function Home(): JSX.Element {
                     ))}
                   </ul>
                   <p style={{marginTop: 24}}>
-                    <Link className="text-link" to="/docs/getting-started/quick-start">
+                    <Link className="text-link" to={`${DOCS}/getting-started/quick-start`}>
                       {t.output.link} {icons.arrowRight}
                     </Link>
                   </p>
@@ -1089,7 +1092,7 @@ export default function Home(): JSX.Element {
                   </div>
                   <p className="doc-deck" style={{marginTop: 22, fontSize: 13, color: 'var(--muted)'}}>
                     {t.integrations.note}{' '}
-                    <Link className="text-link" to="/docs/integrations/integration">
+                    <Link className="text-link" to={`${DOCS}/integrations/integration`}>
                       {t.integrations.link} {icons.arrowRight}
                     </Link>
                   </p>
@@ -1163,7 +1166,7 @@ export default function Home(): JSX.Element {
                 {t.docs.items.map((item) => (
                   <Link
                     className="doc-card"
-                    to={`/docs/${docPaths[item.slug] ?? item.slug}`}
+                    to={`${DOCS}/${docPaths[item.slug] ?? item.slug}`}
                     key={item.slug}
                     data-reveal>
                     <div className="doc-card__top">
@@ -1179,10 +1182,10 @@ export default function Home(): JSX.Element {
                 ))}
               </div>
               <p style={{marginTop: 28}}>
-                <Link className="text-link" to="/docs/getting-started/overview">
+                <Link className="text-link" to={`${DOCS}/getting-started/overview`}>
                   {t.docs.all} {icons.arrowRight}
                 </Link>{' '}
-                <Link className="text-link" to="/docs/getting-started/changelog" style={{marginLeft: 20}}>
+                <Link className="text-link" to={`${DOCS}/getting-started/changelog`} style={{marginLeft: 20}}>
                   {t.docs.changelog} {icons.arrowRight}
                 </Link>
               </p>
@@ -1207,7 +1210,7 @@ export default function Home(): JSX.Element {
                     {icons.star}
                     {t.cta.primary}
                   </a>
-                  <Link className="btn btn--on-dark btn--lg" to="/docs/getting-started/quick-start">
+                  <Link className="btn btn--on-dark btn--lg" to={`${DOCS}/getting-started/quick-start`}>
                     {t.cta.secondary}
                   </Link>
                 </div>

@@ -2,6 +2,9 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import versions from '../../../versions.json';
+
+const DOCS = `/docs/v${versions[0]}`;
 
 const copy = {
   'zh-Hans': {
@@ -15,17 +18,17 @@ const copy = {
           {label: '功能特性', to: '/#features'},
           {label: '工作流程', to: '/#workflow'},
           {label: '集成方式', to: '/#integrations'},
-          {label: '输出示例', to: '/docs/getting-started/quick-start'},
+          {label: '输出示例', to: `${DOCS}/getting-started/quick-start`},
         ],
       },
       {
         title: '文档',
         links: [
-          {label: '快速开始', to: '/docs/getting-started/quick-start'},
-          {label: '技术架构', to: '/docs/core-design/architecture'},
-          {label: '工作流节点', to: '/docs/core-design/nodes'},
-          {label: '集成指南', to: '/docs/integrations/integration'},
-          {label: 'MCP 服务', to: '/docs/integrations/mcp'},
+          {label: '快速开始', to: `${DOCS}/getting-started/quick-start`},
+          {label: '技术架构', to: `${DOCS}/core-design/architecture`},
+          {label: '工作流节点', to: `${DOCS}/core-design/nodes`},
+          {label: '集成指南', to: `${DOCS}/integrations/integration`},
+          {label: 'MCP 服务', to: `${DOCS}/integrations/mcp`},
         ],
       },
       {
@@ -54,17 +57,17 @@ const copy = {
           {label: 'Features', to: '/#features'},
           {label: 'Workflow', to: '/#workflow'},
           {label: 'Integrations', to: '/#integrations'},
-          {label: 'Output example', to: '/docs/getting-started/quick-start'},
+          {label: 'Output example', to: `${DOCS}/getting-started/quick-start`},
         ],
       },
       {
         title: 'Docs',
         links: [
-          {label: 'Quick start', to: '/docs/getting-started/quick-start'},
-          {label: 'Architecture', to: '/docs/core-design/architecture'},
-          {label: 'Workflow nodes', to: '/docs/core-design/nodes'},
-          {label: 'Integration guide', to: '/docs/integrations/integration'},
-          {label: 'MCP server', to: '/docs/integrations/mcp'},
+          {label: 'Quick start', to: `${DOCS}/getting-started/quick-start`},
+          {label: 'Architecture', to: `${DOCS}/core-design/architecture`},
+          {label: 'Workflow nodes', to: `${DOCS}/core-design/nodes`},
+          {label: 'Integration guide', to: `${DOCS}/integrations/integration`},
+          {label: 'MCP server', to: `${DOCS}/integrations/mcp`},
         ],
       },
       {

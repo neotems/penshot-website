@@ -1,5 +1,6 @@
 {
   "mainSidebar": [
+    "index",
     {
       "type": "category",
       "label": "开始使用",

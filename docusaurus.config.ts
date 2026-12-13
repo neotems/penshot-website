@@ -1,6 +1,22 @@
 import type {Config} from '@docusaurus/types';
 import type {Options as SearchOptions} from '@easyops-cn/docusaurus-search-local';
 
+const versionedVersions: string[] = require('./versions.json');
+const latestVersion: string = versionedVersions[0];
+const LATEST_DOCS_PATH = `/docs/v${latestVersion}`;
+const EN_LATEST_DOCS_PATH = `/en${LATEST_DOCS_PATH}`;
+
+const versionsConfig = Object.fromEntries(
+  versionedVersions.map((version, index) => [
+    version,
+    {
+      label: `v${version.split('.')[0]}.x`,
+      path: `v${version}`,
+      badge: index === 0,
+    },
+  ]),
+);
+
 const config: Config = {
   title: 'PenShot',
   tagline: '把剧本拆成连贯的 AI 视频分镜',
@@ -34,6 +50,9 @@ const config: Config = {
           routeBasePath: 'docs',
           sidebarPath: './sidebars.ts',
           breadcrumbs: true,
+          lastVersion: latestVersion,
+          onlyIncludeVersions: versionedVersions,
+          versions: versionsConfig,
         },
         blog: false,
         theme: {
@@ -60,6 +79,25 @@ const config: Config = {
     ],
   ],
   plugins: [
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        createRedirects(existingPath: string): string[] | undefined {
+          for (const segment of [LATEST_DOCS_PATH, EN_LATEST_DOCS_PATH]) {
+            if (existingPath !== segment && !existingPath.startsWith(`${segment}/`)) continue;
+            const latestSegment = segment.replace(`v${latestVersion}`, 'latest');
+            const legacySegment = segment.startsWith('/en') ? '/en/docs' : '/docs';
+            const legacyPath = existingPath.replace(segment, legacySegment);
+            const redirects = [existingPath.replace(segment, latestSegment)];
+            if (!['/docs', '/docs/', '/en/docs', '/en/docs/'].includes(legacyPath)) {
+              redirects.push(legacyPath);
+            }
+            return redirects;
+          }
+          return undefined;
+        },
+      },
+    ],
     [
       '@easyops-cn/docusaurus-search-local',
       {
@@ -90,8 +128,8 @@ const config: Config = {
         {to: '/#features', label: '功能', position: 'left'},
         {to: '/#workflow', label: '流程', position: 'left'},
         {to: '/#integrations', label: '集成', position: 'left'},
-        {to: '/docs/getting-started/quick-start', label: '快速开始', position: 'left'},
-        {to: '/docs/getting-started/overview', label: '文档', position: 'left'},
+        {to: `${LATEST_DOCS_PATH}/getting-started/quick-start`, label: '快速开始', position: 'left'},
+        {to: `${LATEST_DOCS_PATH}/`, label: '文档', position: 'left'},
         {
           type: 'dropdown',
           label: '生态',
