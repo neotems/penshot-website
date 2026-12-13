@@ -95,21 +95,19 @@ sidebar_position: 4
 
 ## 修复回路
 
-```mermaid
-flowchart LR
-    A[continuity_check] --> B{有问题?}
-    B -->|无| C[loop_check]
-    B -->|可修复| D[生成修复参数]
-    D --> E{来源阶段}
-    E -->|镜头| F[segment_shot]
-    E -->|片段| G[split_video]
-    E -->|提示词| H[convert_prompt]
-    F --> A
-    G --> A
-    H --> A
-    B -->|严重/耗尽| I[human_intervention]
-    B -->|不可自动修复| C
-```
+<div class="mermaid">flowchart LR
+    A[continuity_check] --&gt; B{有问题?}
+    B --&gt;|无| C[loop_check]
+    B --&gt;|可修复| D[生成修复参数]
+    D --&gt; E{来源阶段}
+    E --&gt;|镜头| F[segment_shot]
+    E --&gt;|片段| G[split_video]
+    E --&gt;|提示词| H[convert_prompt]
+    F --&gt; A
+    G --&gt; A
+    H --&gt; A
+    B --&gt;|严重/耗尽| I[human_intervention]
+    B --&gt;|不可自动修复| C</div>
 
 关键行为：
 

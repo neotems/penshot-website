@@ -23,25 +23,23 @@ sidebar_position: 9
 
 ## 注册流程
 
-```mermaid
-flowchart TB
-    A[register plugin] --> B[校验对象形状]
-    B --> C[清单 JSON Schema]
-    C --> D[兼容性校验]
-    D --> E{已注册?}
-    E -->|是| F[重复注册错误]
-    E -->|否| G{启用?}
-    G -->|否| H[跳过]
-    G -->|是| I[configure]
-    I --> J[注入 PluginServices]
-    J --> K[收集能力/增强器/端口]
-    K --> L{冲突?}
-    L -->|是| M[回滚并报错]
-    L -->|否| N[写入索引]
-    N --> O[startup]
-    O -->|失败| P[回滚注册]
-    O -->|成功| Q[激活]
-```
+<div class="mermaid">flowchart TB
+    A[register plugin] --&gt; B[校验对象形状]
+    B --&gt; C[清单 JSON Schema]
+    C --&gt; D[兼容性校验]
+    D --&gt; E{已注册?}
+    E --&gt;|是| F[重复注册错误]
+    E --&gt;|否| G{启用?}
+    G --&gt;|否| H[跳过]
+    G --&gt;|是| I[configure]
+    I --&gt; J[注入 PluginServices]
+    J --&gt; K[收集能力/增强器/端口]
+    K --&gt; L{冲突?}
+    L --&gt;|是| M[回滚并报错]
+    L --&gt;|否| N[写入索引]
+    N --&gt; O[startup]
+    O --&gt;|失败| P[回滚注册]
+    O --&gt;|成功| Q[激活]</div>
 
 ### 校验顺序
 

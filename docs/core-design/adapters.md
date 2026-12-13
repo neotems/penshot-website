@@ -20,18 +20,16 @@ sidebar_position: 10
 
 ## 请求流
 
-```mermaid
-flowchart TB
-    A[SDK / CLI / REST / MCP] --> B[参数解析与校验]
-    B --> C[请求配置清洗]
-    C --> D{同步?}
-    D -->|是| E[CommunityRuntime / plan_to_breakdown]
-    D -->|否| F[TaskFactory]
-    F --> G[NeoTask 队列]
-    G --> H[MultiAgentPipeline]
-    E --> I[FilmPlan]
-    H --> J[PenshotResult + 兼容视图]
-```
+<div class="mermaid">flowchart TB
+    A[SDK / CLI / REST / MCP] --&gt; B[参数解析与校验]
+    B --&gt; C[请求配置清洗]
+    C --&gt; D{同步?}
+    D --&gt;|是| E[CommunityRuntime / plan_to_breakdown]
+    D --&gt;|否| F[TaskFactory]
+    F --&gt; G[NeoTask 队列]
+    G --&gt; H[MultiAgentPipeline]
+    E --&gt; I[FilmPlan]
+    H --&gt; J[PenshotResult + 兼容视图]</div>
 
 ## SDK
 

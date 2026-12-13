@@ -127,14 +127,12 @@ data/knowledge/prompt_templates/<script_id>/templates_cache.json
 
 ## 工作流中的位置
 
-```mermaid
-flowchart LR
-    A[剧本解析] --> B[写入剧本知识库]
-    B --> C[镜头/片段规划]
-    C --> D[模板词汇召回]
-    D --> E[提示词生成]
-    E --> F[质量与连续性审查]
-```
+<div class="mermaid">flowchart LR
+    A[剧本解析] --&gt; B[写入剧本知识库]
+    B --&gt; C[镜头/片段规划]
+    C --&gt; D[模板词汇召回]
+    D --&gt; E[提示词生成]
+    E --&gt; F[质量与连续性审查]</div>
 
 - 解析阶段写入知识库。
 - 提示词阶段读取模板与场景召回。

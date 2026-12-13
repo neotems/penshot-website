@@ -158,6 +158,7 @@ python tools/sync_contracts.py
 ## 文档与提交
 
 - 文档位于官网仓库 `penshot-website`，版本快照为 `versioned_docs/version-1.0`。
+- 官网使用 CommonMark，Mermaid 图必须写成 `<div class="mermaid">…</div>` 原始 HTML；`mermaid` 代码围栏会被当作普通代码块。
 - 按功能分次提交，提交信息使用 Conventional Commits。
 - 契约、行为或接口变更必须同步更新文档与更新日志。
 - 提交前至少运行 `ruff check`、`ruff format --check` 与相关测试。

@@ -165,14 +165,12 @@ for package in packages:
 
 ## 建议的交接顺序
 
-```mermaid
-flowchart LR
-    A[PenShot 规划] --> B[读取 asset_plan]
-    B --> C[下游生成资产]
-    C --> D[构造 asset_manifest]
-    D --> E[回填并重跑或继续]
-    E --> F[按 asset_ref 生成视频]
-```
+<div class="mermaid">flowchart LR
+    A[PenShot 规划] --&gt; B[读取 asset_plan]
+    B --&gt; C[下游生成资产]
+    C --&gt; D[构造 asset_manifest]
+    D --&gt; E[回填并重跑或继续]
+    E --&gt; F[按 asset_ref 生成视频]</div>
 
 1. 先生成一次计划，拿到 `asset_plan`。
 2. 下游按 `usage` 只生成必要资产，避免全量浪费。

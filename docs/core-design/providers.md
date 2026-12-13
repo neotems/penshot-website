@@ -134,15 +134,13 @@ sidebar_position: 7
 
 ## 选择与注入
 
-```mermaid
-flowchart TB
-    A[CommunityRuntime] --> B{显式注入?}
-    B -->|是| C[使用调用方实现]
-    B -->|否| D{插件提供?}
-    D -->|是| E[使用插件端口]
-    D -->|否| F[社区默认实现]
-    F --> G[LLM / Cache / Image / Adapter / Assets]
-```
+<div class="mermaid">flowchart TB
+    A[CommunityRuntime] --&gt; B{显式注入?}
+    B --&gt;|是| C[使用调用方实现]
+    B --&gt;|否| D{插件提供?}
+    D --&gt;|是| E[使用插件端口]
+    D --&gt;|否| F[社区默认实现]
+    F --&gt; G[LLM / Cache / Image / Adapter / Assets]</div>
 
 | 场景 | 建议 |
 | --- | --- |

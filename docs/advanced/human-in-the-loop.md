@@ -63,20 +63,17 @@ AI视频生成系统 - 人工干预节点
 
 REST、MCP 与任务式 SDK 使用 NeoTask 的暂停/恢复协议：
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant W as 工作流
     participant N as NeoTask
     participant C as 控制台/REST
-
-    W->>N: request_decision(context)
-    N->>N: 任务置为 waiting，保存检查点
-    N-->>W: 抛出挂起信号
-    C->>N: signal(task_id, decision)
-    N->>N: 任务重新入队
-    N->>W: 从检查点恢复
-    W->>W: 按决策路由
-```
+    W-&gt;&gt;N: request_decision(context)
+    N-&gt;&gt;N: 任务置为 waiting，保存检查点
+    N--&gt;&gt;W: 抛出挂起信号
+    C-&gt;&gt;N: signal(task_id, decision)
+    N-&gt;&gt;N: 任务重新入队
+    N-&gt;&gt;W: 从检查点恢复
+    W-&gt;&gt;W: 按决策路由</div>
 
 - 任务状态变为 `waiting`。
 - 审批上下文包含 `intervention_id`、`signal`、当前阶段、错误与重试信息。

@@ -10,8 +10,7 @@ sidebar_position: 1
 
 ## 分层结构
 
-```mermaid
-flowchart TB
+<div class="mermaid">flowchart TB
     subgraph Entry[接入层 adapters]
         SDK[Python SDK]
         CLI[CLI]
@@ -19,14 +18,12 @@ flowchart TB
         MCP[MCP]
         TASK[NeoTask 任务执行]
     end
-
     subgraph App[应用层]
         FACADE[penshot.plan]
         RUNTIME[CommunityRuntime]
         ENGINE[CommunityEngine]
         EXEC[CreateShotPlan / ExecutionPort]
     end
-
     subgraph Ports[端口层 engine.ports]
         P1[PlanningEngine]
         P2[KnowledgePort]
@@ -36,7 +33,6 @@ flowchart TB
         P6[TaskRuntimePort]
         P7[StageFactoryPort]
     end
-
     subgraph Impl[实现层]
         LG[LangGraph Workflow]
         NATIVE[NativeCommunityPipeline]
@@ -45,19 +41,16 @@ flowchart TB
         HARNESS[harness]
         PLUGINS[plugins]
     end
-
     subgraph Core[领域与契约 core]
         CONTRACT[FilmPlan 契约]
         DOMAIN[规划策略 / 阶段 / 任务状态]
         VALID[Schema 与生产语义校验]
     end
-
-    Entry --> App
-    App --> Ports
-    Ports --> Impl
-    Impl --> Core
-    Plugins[plugins SPI] -.-> Ports
-```
+    Entry --&gt; App
+    App --&gt; Ports
+    Ports --&gt; Impl
+    Impl --&gt; Core
+    Plugins[plugins SPI] -.-&gt; Ports</div>
 
 ## 模块职责
 
@@ -92,27 +85,24 @@ adapters  →  engine.community  →  engine.ports  →  core
 
 ## 一次同步规划的链路
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant C as 调用方
     participant F as penshot.plan
     participant R as CommunityRuntime
     participant E as PlanningEngine
     participant X as CreateShotPlan
     participant P as 编排实现
-
-    C->>F: script + policy
-    F->>F: 解析插件 planning_engine 端口
-    F->>R: 构造运行时
-    R->>R: 解析 knowledge/memory/cache/model_adapter
-    R->>E: 按 pipeline 选择引擎
-    R->>X: execute(PlanningRequest)
-    X->>E: plan(request)
-    E->>P: LangGraph 或 Native
-    P-->>E: FilmPlan
-    E-->>X: FilmPlan
-    X-->>C: FilmPlan
-```
+    C-&gt;&gt;F: script + policy
+    F-&gt;&gt;F: 解析插件 planning_engine 端口
+    F-&gt;&gt;R: 构造运行时
+    R-&gt;&gt;R: 解析 knowledge/memory/cache/model_adapter
+    R-&gt;&gt;E: 按 pipeline 选择引擎
+    R-&gt;&gt;X: execute(PlanningRequest)
+    X-&gt;&gt;E: plan(request)
+    E-&gt;&gt;P: LangGraph 或 Native
+    P--&gt;&gt;E: FilmPlan
+    E--&gt;&gt;X: FilmPlan
+    X--&gt;&gt;C: FilmPlan</div>
 
 `CreateShotPlan` 是应用层用例，负责把 `PlanningRequest` 交给 `PlanningEngine`，并通过 `ExecutionPort` 控制执行方式（默认内联执行）。
 
@@ -142,17 +132,15 @@ sequenceDiagram
 
 ## 同步与异步两条入口
 
-```mermaid
-flowchart LR
+<div class="mermaid">flowchart LR
     subgraph Sync[同步]
-        A[penshot.plan] --> B[CommunityRuntime] --> C[CreateShotPlan] --> D[LangGraph / Native]
+        A[penshot.plan] --&gt; B[CommunityRuntime] --&gt; C[CreateShotPlan] --&gt; D[LangGraph / Native]
     end
     subgraph Async[异步]
-        E[REST / MCP / PenshotFunction] --> F[TaskFactory] --> G[NeoTask TaskPool] --> H[MultiAgentPipeline]
+        E[REST / MCP / PenshotFunction] --&gt; F[TaskFactory] --&gt; G[NeoTask TaskPool] --&gt; H[MultiAgentPipeline]
     end
-    D --> I[FilmPlan]
-    H --> J[FilmPlan + 兼容视图]
-```
+    D --&gt; I[FilmPlan]
+    H --&gt; J[FilmPlan + 兼容视图]</div>
 
 - 同步入口直接返回 `FilmPlan`，错误以异常抛出。
 - 异步入口返回 `task_id`，通过状态、结果、审批与恢复接口消费。

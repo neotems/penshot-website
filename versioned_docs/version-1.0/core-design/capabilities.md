@@ -71,23 +71,21 @@ script.parse.basic@1.0
 
 ## 协商规则
 
-```mermaid
-flowchart TB
-    A[能力要求] --> B{插件提供?}
-    B -->|是且版本匹配| C[source=plugin]
-    B -->|是但版本不匹配| D[继续检查社区]
-    B -->|否| D
-    D --> E{社区提供?}
-    E -->|是且版本匹配| F[source=community]
-    E -->|是但版本不匹配| G[incompatible]
-    E -->|否| H{插件是否提供其他版本?}
-    H -->|是| G
-    H -->|否| I[missing]
-    C --> J[成功]
-    F --> J
-    G --> K[CapabilityNegotiationError]
-    I --> K
-```
+<div class="mermaid">flowchart TB
+    A[能力要求] --&gt; B{插件提供?}
+    B --&gt;|是且版本匹配| C[source=plugin]
+    B --&gt;|是但版本不匹配| D[继续检查社区]
+    B --&gt;|否| D
+    D --&gt; E{社区提供?}
+    E --&gt;|是且版本匹配| F[source=community]
+    E --&gt;|是但版本不匹配| G[incompatible]
+    E --&gt;|否| H{插件是否提供其他版本?}
+    H --&gt;|是| G
+    H --&gt;|否| I[missing]
+    C --&gt; J[成功]
+    F --&gt; J
+    G --&gt; K[CapabilityNegotiationError]
+    I --&gt; K</div>
 
 关键行为：
 
@@ -203,14 +201,12 @@ def capabilities(self):
 
 ## 能力与 Stage 的配合
 
-```mermaid
-flowchart LR
-    A[required_capabilities] --> B[协商]
-    B -->|plugin| C[能力处理器]
-    B -->|community| D[社区 Stage]
-    C --> E[FilmPlan]
-    D --> E
-```
+<div class="mermaid">flowchart LR
+    A[required_capabilities] --&gt; B[协商]
+    B --&gt;|plugin| C[能力处理器]
+    B --&gt;|community| D[社区 Stage]
+    C --&gt; E[FilmPlan]
+    D --&gt; E</div>
 
 - 能力回答“是否可用”。
 - `stage_factory` 回答“如何替换执行”。

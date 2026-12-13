@@ -10,28 +10,26 @@ LangGraph 工作流由 **12 个节点**组成：8 个业务节点、3 个控制�
 
 ## 图结构
 
-```mermaid
-flowchart LR
-    P[parse_script] --> A[generate_assets]
-    A --> S[segment_shot]
-    S --> V[split_video]
-    V --> C[convert_prompt]
-    C --> R[route_model]
-    R --> Q[audit_quality]
-    Q --> K[continuity_check]
-    K --> L[loop_check]
-    L --> O[generate_output]
-    Q -. 修复/重试 .-> S
-    Q -. 重试 .-> C
-    K -. 按来源阶段 .-> S
-    K -. 按来源阶段 .-> V
-    K -. 按来源阶段 .-> C
-    S -. 失败 .-> E[error_handler]
-    Q -. 失败 .-> E
-    E -. 人工 .-> H[human_intervention]
-    H -. 继续/重试/修复 .-> S
-    O --> END[(END)]
-```
+<div class="mermaid">flowchart LR
+    P[parse_script] --&gt; A[generate_assets]
+    A --&gt; S[segment_shot]
+    S --&gt; V[split_video]
+    V --&gt; C[convert_prompt]
+    C --&gt; R[route_model]
+    R --&gt; Q[audit_quality]
+    Q --&gt; K[continuity_check]
+    K --&gt; L[loop_check]
+    L --&gt; O[generate_output]
+    Q -. 修复/重试 .-&gt; S
+    Q -. 重试 .-&gt; C
+    K -. 按来源阶段 .-&gt; S
+    K -. 按来源阶段 .-&gt; V
+    K -. 按来源阶段 .-&gt; C
+    S -. 失败 .-&gt; E[error_handler]
+    Q -. 失败 .-&gt; E
+    E -. 人工 .-&gt; H[human_intervention]
+    H -. 继续/重试/修复 .-&gt; S
+    O --&gt; END[(END)]</div>
 
 ## 业务节点
 

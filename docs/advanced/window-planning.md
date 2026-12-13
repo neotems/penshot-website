@@ -128,14 +128,12 @@ window_2 = penshot.plan(
 
 ## 推荐流程
 
-```mermaid
-flowchart LR
-    A[解析整本剧本] --> B[按场景标题选择窗口]
-    B --> C[调用 plan 处理窗口 1]
-    C --> D[提取末尾状态]
-    D --> E[调用 plan 处理窗口 2]
-    E --> F[合并与校验]
-```
+<div class="mermaid">flowchart LR
+    A[解析整本剧本] --&gt; B[按场景标题选择窗口]
+    B --&gt; C[调用 plan 处理窗口 1]
+    C --&gt; D[提取末尾状态]
+    D --&gt; E[调用 plan 处理窗口 2]
+    E --&gt; F[合并与校验]</div>
 
 1. 先用规则或 LLM 解析整本剧本，确认场景数量与标题。
 2. 按场景索引切分窗口，避免在动作或对白中间截断。

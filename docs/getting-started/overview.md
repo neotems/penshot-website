@@ -43,16 +43,14 @@ PenShot（`story-shot-agent`）把短剧本转换为**可验证、可交接**的
 
 ## 双编排模式
 
-```mermaid
-flowchart LR
-    A[调用入口] --> B{pipeline}
-    B -->|auto 且无窗口/跨轮上下文| C[LangGraph 工作流]
-    B -->|auto 且有 scene_range / continuity_context| D[Native 快速路径]
-    B -->|langgraph| C
-    B -->|native| D
-    C --> E[FilmPlan]
-    D --> E
-```
+<div class="mermaid">flowchart LR
+    A[调用入口] --&gt; B{pipeline}
+    B --&gt;|auto 且无窗口/跨轮上下文| C[LangGraph 工作流]
+    B --&gt;|auto 且有 scene_range / continuity_context| D[Native 快速路径]
+    B --&gt;|langgraph| C
+    B --&gt;|native| D
+    C --&gt; E[FilmPlan]
+    D --&gt; E</div>
 
 - **LangGraph**：默认完整编排，节点级重试、质量修复回路、人工暂停与检查点恢复都由状态图负责。
 - **Native**：按固定阶段顺序执行，适合窗口规划（`scene_range`）与跨轮连续性（`continuity_context`）等需要低开销的场景。
@@ -60,19 +58,17 @@ flowchart LR
 
 ## 默认规划流水线
 
-```mermaid
-flowchart LR
-    A[规范化剧本] --> B[剧本解析]
-    B --> C[上下文构建]
-    C --> D[资产锚点]
-    D --> E[镜头规划]
-    E --> F[片段切分]
-    F --> G[提示词生成]
-    G --> H[模型路由]
-    H --> I[质量审查]
-    I --> J[连续性检查]
-    J --> K[FilmPlan 校验]
-```
+<div class="mermaid">flowchart LR
+    A[规范化剧本] --&gt; B[剧本解析]
+    B --&gt; C[上下文构建]
+    C --&gt; D[资产锚点]
+    D --&gt; E[镜头规划]
+    E --&gt; F[片段切分]
+    F --&gt; G[提示词生成]
+    G --&gt; H[模型路由]
+    H --&gt; I[质量审查]
+    I --&gt; J[连续性检查]
+    J --&gt; K[FilmPlan 校验]</div>
 
 ## 社区版与专业版边界
 

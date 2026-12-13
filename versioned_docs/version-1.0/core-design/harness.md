@@ -114,11 +114,9 @@ REST 的 `intervention_id` 校验与 NeoTask 暂停/恢复协议都依赖这一�
 
 `ssrf.py` 面向 `callback_url` 等外部出站请求，分三层：
 
-```mermaid
-flowchart LR
-    A[URL 静态校验] --> B[DNS 解析与公网校验]
-    B --> C[固定已验证 IP 发起请求]
-```
+<div class="mermaid">flowchart LR
+    A[URL 静态校验] --&gt; B[DNS 解析与公网校验]
+    B --&gt; C[固定已验证 IP 发起请求]</div>
 
 ### 静态校验
 

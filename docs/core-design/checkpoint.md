@@ -66,22 +66,19 @@ config = ShotConfig(
 
 ## 生命周期
 
-```mermaid
-sequenceDiagram
+<div class="mermaid">sequenceDiagram
     participant P as 工作流
     participant F as CheckpointerFactory
     participant C as WorkflowCheckpointer
     participant S as Saver
-
-    P->>F: get_or_create(script_id, task_id, config)
-    F->>C: 创建或复用
-    C->>C: 判定模式与目录
-    C->>S: get_saver()
-    P->>S: graph.invoke(state, config)
-    P->>C: cleanup_old_checkpoints()
-    P->>F: release(script_id, task_id)
-    F->>C: close()
-```
+    P-&gt;&gt;F: get_or_create(script_id, task_id, config)
+    F-&gt;&gt;C: 创建或复用
+    C-&gt;&gt;C: 判定模式与目录
+    C-&gt;&gt;S: get_saver()
+    P-&gt;&gt;S: graph.invoke(state, config)
+    P-&gt;&gt;C: cleanup_old_checkpoints()
+    P-&gt;&gt;F: release(script_id, task_id)
+    F-&gt;&gt;C: close()</div>
 
 - 同一 `script_id + task_id` 复用同一实例，避免并发重复创建。
 - 任务结束或异常时释放实例并关闭连接。

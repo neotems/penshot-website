@@ -10,18 +10,16 @@ sidebar_position: 6
 
 ## 装配流程
 
-```mermaid
-flowchart TB
-    A[调用 penshot.plan] --> B[解析 planning_engine 端口]
-    B --> C[构造 CommunityRuntime]
-    C --> D[解析 knowledge / memory / cache / model_adapter]
-    C --> E[能力协商]
-    C --> F[选择 PlanningEngine]
-    F --> G[CreateShotPlan]
-    G --> H[ExecutionPort 执行]
-    H --> I[LangGraph 或 Native]
-    I --> J[CommunityEngine 构造 Stage]
-```
+<div class="mermaid">flowchart TB
+    A[调用 penshot.plan] --&gt; B[解析 planning_engine 端口]
+    B --&gt; C[构造 CommunityRuntime]
+    C --&gt; D[解析 knowledge / memory / cache / model_adapter]
+    C --&gt; E[能力协商]
+    C --&gt; F[选择 PlanningEngine]
+    F --&gt; G[CreateShotPlan]
+    G --&gt; H[ExecutionPort 执行]
+    H --&gt; I[LangGraph 或 Native]
+    I --&gt; J[CommunityEngine 构造 Stage]</div>
 
 ## 端口解析优先级
 

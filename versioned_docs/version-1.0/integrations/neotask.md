@@ -46,22 +46,20 @@ result = agent.wait_for_result(task_id, timeout=300)
 
 ## 任务生命周期
 
-```mermaid
-stateDiagram-v2
-    [*] --> pending
-    pending --> scheduled: 入队
-    scheduled --> running: worker 领取
-    running --> waiting: 等待人工审批
-    waiting --> scheduled: 提交审批信号
-    running --> success: 完成
-    running --> failed: 失败
-    scheduled --> cancelled: 取消
-    running --> cancelled: 取消
-    waiting --> cancelled: 取消
-    success --> [*]
-    failed --> [*]
-    cancelled --> [*]
-```
+<div class="mermaid">stateDiagram-v2
+    [*] --&gt; pending
+    pending --&gt; scheduled: 入队
+    scheduled --&gt; running: worker 领取
+    running --&gt; waiting: 等待人工审批
+    waiting --&gt; scheduled: 提交审批信号
+    running --&gt; success: 完成
+    running --&gt; failed: 失败
+    scheduled --&gt; cancelled: 取消
+    running --&gt; cancelled: 取消
+    waiting --&gt; cancelled: 取消
+    success --&gt; [*]
+    failed --&gt; [*]
+    cancelled --&gt; [*]</div>
 
 | 状态 | 含义 |
 | --- | --- |

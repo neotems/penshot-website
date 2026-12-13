@@ -73,23 +73,21 @@ sidebar_position: 5
 
 `NativeCommunityPipeline` 只串联社区核心 Stage，不依赖 LangGraph、任务队列、检查点或工件落盘。
 
-```mermaid
-flowchart LR
-    A[create_film_plan] --> B[before 增强]
-    B --> C[剧本解析]
-    C --> D[窗口截取]
-    D --> E[写入解析视图]
-    E --> F[角色知识写入]
-    F --> G[镜头规划]
-    G --> H[片段切分]
-    H --> I[提示词转换]
-    I --> J[提示词知识写入]
-    J --> K[质量审查]
-    K --> L[连续性检查]
-    L --> M[跨窗口状态合并]
-    M --> N[after 增强]
-    N --> O[返回 FilmPlan]
-```
+<div class="mermaid">flowchart LR
+    A[create_film_plan] --&gt; B[before 增强]
+    B --&gt; C[剧本解析]
+    C --&gt; D[窗口截取]
+    D --&gt; E[写入解析视图]
+    E --&gt; F[角色知识写入]
+    F --&gt; G[镜头规划]
+    G --&gt; H[片段切分]
+    H --&gt; I[提示词转换]
+    I --&gt; J[提示词知识写入]
+    J --&gt; K[质量审查]
+    K --&gt; L[连续性检查]
+    L --&gt; M[跨窗口状态合并]
+    M --&gt; N[after 增强]
+    N --&gt; O[返回 FilmPlan]</div>
 
 关键行为：
 

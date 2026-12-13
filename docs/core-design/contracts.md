@@ -117,13 +117,11 @@ fragment.duration_seconds = 片段时长
 
 输出前后各有一道关卡：
 
-```mermaid
-flowchart LR
-    A[组装 FilmPlan] --> B[JSON Schema 校验]
-    B --> C[生产语义校验]
-    C --> D[Pro 扩展校验]
-    D --> E[返回或落盘]
-```
+<div class="mermaid">flowchart LR
+    A[组装 FilmPlan] --&gt; B[JSON Schema 校验]
+    B --&gt; C[生产语义校验]
+    C --&gt; D[Pro 扩展校验]
+    D --&gt; E[返回或落盘]</div>
 
 ### 1. JSON Schema 校验
 

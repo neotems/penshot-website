@@ -10,16 +10,14 @@ sidebar_position: 4
 
 ## 两段式生成
 
-```mermaid
-flowchart LR
-    A[片段提示词] --> B[静态首帧提示词]
-    B --> C[文生图]
-    C --> D[首帧图]
-    A --> E[运动提示词]
-    D --> F[图生视频]
-    E --> F
-    F --> G[视频片段]
-```
+<div class="mermaid">flowchart LR
+    A[片段提示词] --&gt; B[静态首帧提示词]
+    B --&gt; C[文生图]
+    C --&gt; D[首帧图]
+    A --&gt; E[运动提示词]
+    D --&gt; F[图生视频]
+    E --&gt; F
+    F --&gt; G[视频片段]</div>
 
 | 阶段 | 输入 | 输出 |
 | --- | --- | --- |

@@ -120,14 +120,12 @@ sidebar_position: 6
 
 ## 协作边界
 
-```mermaid
-flowchart LR
-    A[剧本解析] --> B[镜头规划] --> C[片段切分] --> D[提示词生成] --> E[质量审查] --> F[连续性检查]
-    A --> G[一致性契约]
-    G --> C
-    G --> D
-    G --> F
-```
+<div class="mermaid">flowchart LR
+    A[剧本解析] --&gt; B[镜头规划] --&gt; C[片段切分] --&gt; D[提示词生成] --&gt; E[质量审查] --&gt; F[连续性检查]
+    A --&gt; G[一致性契约]
+    G --&gt; C
+    G --&gt; D
+    G --&gt; F</div>
 
 | 约束 | 说明 |
 | --- | --- |
