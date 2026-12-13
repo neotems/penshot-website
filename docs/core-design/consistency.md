@@ -1,507 +1,172 @@
 ---
-title: "一致性策略"
-sidebar_label: "一致性策略"
-description: "PenShot 如何通过一致性契约、全局元数据、资产锚点、提示词约束、六项基础规则检查、契约级结构化锚点与跨块校验、风格漂移检测、状态快照与固定视频种子，降低跨片段角色、场景、动作与风格漂移。"
-keywords: ["一致性策略","一致性契约","角色一致性","场景连贯","资产锚点","提示词约束","向量检索","修复回路","分镜"]
+title: "一致性与质量"
+sidebar_label: "一致性与质量"
+description: "PenShot 1.0 的质量门禁、六类连续性检查、修复回路与报告字段。"
+keywords: ["质量审查","连续性","一致性契约","修复回路","QualityReport","Continuity"]
+sidebar_position: 4
 ---
 
-<p>PenShot 的一致性由多条已在主链接通的通道共同保障：全局一致性契约、外观与资产锚点、连续性注释、提示词约束、六项基础规则检查加修复回路、契约级结构化锚点与跨块校验、风格漂移检测、固定视频种子，以及跨剧本模板召回。状态快照已接入主链，用途是观测与按时间回溯，不承担回滚。</p>
+一致性不是一次性校验，而是贯穿镜头、片段、提示词与下游资产的约束。1.0 用两条机制保证它：**质量门禁**负责发现结构性问题，**连续性检查**负责跨片段衔接，并把可修复问题送回来源阶段。
 
-<p>这些通道都在主链内部完成，不额外引入生成模型：契约、锚点与注释是结构化透传，规则检查是确定性判定，风格漂移用关键词重叠度估算，检索只读取已有向量库。因此一致性保障的边际成本主要是提示词长度，而不是额外推理调用。</p>
+## 质量门禁
 
-## 策略构成
+质量审查在 `audit_quality` 节点执行，输入是提示词与片段序列，输出是评分、状态与违规项。
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">通道</th>
-<th style="text-align:left">实现位置</th>
-<th style="text-align:left">作用</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">全局一致性契约</td>
-<td style="text-align:left">PARSE_SCRIPT 构建，资产/审计/路由消费</td>
-<td style="text-align:left">记录角色、场景、风格与资产锚点，作为跨阶段事实来源</td>
-</tr>
-<tr>
-<td style="text-align:left">外观与资产锚点</td>
-<td style="text-align:left">GENERATE_ASSETS、ROUTE_MODEL</td>
-<td style="text-align:left">锁定角色外观、服装序列与首帧资产引用</td>
-</tr>
-<tr>
-<td style="text-align:left">全局元数据</td>
-<td style="text-align:left">PARSE_SCRIPT → CONVERT_PROMPT</td>
-<td style="text-align:left">跨场景传递道具、服装、地点、声音</td>
-</tr>
-<tr>
-<td style="text-align:left">连续性注释</td>
-<td style="text-align:left">SPLIT_VIDEO 写入 <code>continuity_notes</code></td>
-<td style="text-align:left">记录片段的主角、地点、动作与切分原因</td>
-</tr>
-<tr>
-<td style="text-align:left">规则检查与修复</td>
-<td style="text-align:left">AUDIT_QUALITY、CONTINUITY_CHECK</td>
-<td style="text-align:left">发现违规并生成修复参数，按来源阶段回流</td>
-</tr>
-<tr>
-<td style="text-align:left">结构化锚点与跨块校验</td>
-<td style="text-align:left">CONTINUITY_CHECK，<code>check_with_contract</code></td>
-<td style="text-align:left">契约转为 <code>ContinuityAnchor</code>；长剧本检查块间过渡</td>
-</tr>
-<tr>
-<td style="text-align:left">风格漂移检测</td>
-<td style="text-align:left"><code>PromptStyleGuardian</code></td>
-<td style="text-align:left">按关键词重叠度识别片段风格偏离全局画像</td>
-</tr>
-<tr>
-<td style="text-align:left">状态快照</td>
-<td style="text-align:left"><code>take_snapshot</code> / <code>StateTimeline</code></td>
-<td style="text-align:left">记录角色外观与片段进度，供观测与按时间回溯</td>
-</tr>
-<tr>
-<td style="text-align:left">检索增强</td>
-<td style="text-align:left">模板召回（RAG）</td>
-<td style="text-align:left">复用本剧本与其他剧本的活跃模板</td>
-</tr>
-<tr>
-<td style="text-align:left">固定视频种子</td>
-<td style="text-align:left"><code>AIVideoPrompt.seed</code>、<code>ShotConfig.video_seed</code></td>
-<td style="text-align:left">为所有片段补齐稳定 seed，显式配置优先</td>
-</tr>
-</tbody>
-</table>
+### 审查维度
 
+| 维度 | 检查内容 |
+| --- | --- |
+| 场景 | 场景缺失、数量不足、描述缺失、地点无效 |
+| 角色 | 角色缺失、描述缺失、重复、不一致、未在镜头中出现 |
+| 对白 | 对白缺失、缺少角色、缺少情感标注 |
+| 动作 | 动作提取不足、描述缺失、动作连续性中断 |
+| 时长 | 过短、过长、分布不均、与镜头不匹配 |
+| 提示词 | 缺失、为空、过长、过短、截断、缺少视觉/动作/情感描述 |
+| 负向提示词 | 缺失或不足 |
+| 音频 | 缺失、过短、时长不匹配、音色无效 |
+| 风格 | 不一致或无效 |
+| 镜头 | 缺失、数量异常、描述过短、类型单一/重复/不匹配 |
+| 片段 | 缺失、数量异常、时间重叠或空洞 |
 
-<div class="mermaid">flowchart LR
-    subgraph Parse[剧本解析节点]
-        P1[提取 global_metadata&lt;br/&gt;character_outfits / key_props / key_locations]
-        P2[构建 GlobalConsistencyContract&lt;br/&gt;角色/场景/风格/资产]
-        P3[检索剧本知识库&lt;br/&gt;ScriptKnowledgeBase]
-    end
-    subgraph Assets[资产计划节点]
-        AS1[角色三视图 / 道具静帧 / 场景锚点]
-        AS2[应用 asset_manifest 回填]
-        AS3[外观锚点与服装序列]
-    end
-    subgraph Split[片段切割节点]
-        F1[写入 continuity_notes&lt;br/&gt;main_character / location / main_action]
-    end
-    subgraph Convert[提示词转换节点]
-        C1[拼装全剧上下文]
-        C2[消费修复参数]
-        C3[召回成功提示词模板]
-        C4[补齐固定视频 seed]
-    end
-    subgraph Route[模型路由节点]
-        R1[挂载首帧资产引用]
-        R2[回填资产 usage]
-        R3[阻断不可用片段]
-    end
-    subgraph Audit[质量审计节点]
-        A1[11 项规则 + LLM 审查]
-        A2[按严重度判定状态 + 修复参数]
-    end
-    subgraph Continuity[连续性守护节点]
-        G1[六项基础检查]
-        G2[契约锚点 / 跨块 / 风格漂移]
-        G3[快照记录 + 按来源路由修复]
-    end
-    Parse --&gt; Assets --&gt; Split --&gt; Convert --&gt; Route --&gt; Audit --&gt; Continuity</div>
+### 状态与分数
 
+| 状态 | 含义 |
+| --- | --- |
+| `passed` | 完全通过 |
+| `minor_issues` | 轻微问题，通常可继续 |
+| `moderate_issues` | 中度问题，需要调整 |
+| `major_issues` | 主要问题，需要重新处理 |
+| `critical_issues` | 严重问题，可能需要人工 |
+| `failed` | 审查失败 |
+| `needs_human` | 需要人工决策 |
+| `needs_review` | 需要复核 |
 
-## 全局一致性契约
+分数是 0–100 的加权结果。决策不只依赖状态，也参考分数：
 
-<p>解析节点在提取剧本的同时构建 <code>GlobalConsistencyContract</code>，挂到 <code>state.domain.contract</code>，下游只读或追加，不回退已确认的事实。</p>
+- `failed` 但分数 ≥ 80：视为可继续。
+- `failed` 且分数 60–80：优先重试。
+- 中度问题中，如果全部被标记为“无自动修复策略”，系统会记录后继续，避免同一问题耗尽循环。
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">字段</th>
-<th style="text-align:left">内容</th>
-<th style="text-align:left">消费方</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><code>characters</code></td>
-<td style="text-align:left">角色首次/末次场景、出场列表、外观锚点、服装序列、持有道具</td>
-<td style="text-align:left">资产计划、提示词、审计、连续性锚点</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>scenes</code></td>
-<td style="text-align:left">地点、时间、天气、场景角色、道具状态</td>
-<td style="text-align:left">场景锚点、连续性检查</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>style_anchor</code></td>
-<td style="text-align:left">全局风格锚点</td>
-<td style="text-align:left">资产提示词、转换模板、风格守护</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>style_anchor_provenance</code></td>
-<td style="text-align:left">风格来源字段、候选与冲突丢弃项</td>
-<td style="text-align:left">风格溯源与审计</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>assets</code></td>
-<td style="text-align:left"><code>AssetContract</code>：资产类型、归属、<code>asset_ref</code>、状态</td>
-<td style="text-align:left">路由、审计、下游交接</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>version</code> / <code>history</code></td>
-<td style="text-align:left">契约版本与变更记录</td>
-<td style="text-align:left">回溯与调试</td>
-</tr>
-</tbody>
-</table>
+### LLM 审查
 
-<p>外观锚点采用“首值优先”：同一字段第一次出现的值锁定，后续描述只补充缺失字段，不覆盖已确认值，保证锚点在所有片段中完全一致。服装变化不覆盖身份特征，而是进入角色的 <code>outfit_sequence</code>。</p>
+- `enable_llm=True` 时可以启用 LLM 审查增强。
+- LLM 输出不稳定或调用失败时，规则审查结果仍然有效。
+- LLM 审查不替代结构校验，最终仍以契约校验为准。
 
-## 资产锚点与回填
+## 连续性检查
 
-<p>资产计划把契约中的角色、道具、场景转换为可复用的视觉锚点，默认只声明规格；下游通过 <code>asset_manifest</code> 回填真实引用后，路由节点把首帧资产挂到片段上。</p>
+连续性检查在 `continuity_check` 节点执行，覆盖六类问题。
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">机制</th>
-<th style="text-align:left">行为</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">角色三视图</td>
-<td style="text-align:left"><code>front</code> / <code>side</code> / <code>back</code> 三视角，<code>identity_lock=true</code>，优先使用正面</td>
-</tr>
-<tr>
-<td style="text-align:left">道具状态变体</td>
-<td style="text-align:left">同一道具按片段顺序推导状态（如 crumpled → balled），记录到 <code>state_variants</code></td>
-</tr>
-<tr>
-<td style="text-align:left">使用范围</td>
-<td style="text-align:left"><code>usage.characters</code> / <code>scenes</code> / <code>fragments</code>，由资产计划与路由共同回填</td>
-</tr>
-<tr>
-<td style="text-align:left">回填绑定</td>
-<td style="text-align:left"><code>bindings</code> + <code>asset_id_map</code>，把声明式 ID 绑定到下游真实引用</td>
-</tr>
-<tr>
-<td style="text-align:left">不可覆盖字段</td>
-<td style="text-align:left"><code>OVERRIDABLE_FIELDS</code> 允许改提示词与参数，资产身份字段不可改</td>
-</tr>
-</tbody>
-</table>
+### 1. 角色连续性
 
-<p>审计会把“使用计划外资产”“必需资产缺失”“外观锚点污染”作为独立违规项，问题带 <code>asset_id</code> 或 <code>fragment_id</code>，可直接定位到资产或片段。路由阶段发现场景锚定无法唯一匹配时，片段进入 <code>blocked_fragments</code>，不进入下游渲染队列。</p>
+- 角色外观锚点（发型、服装、年龄、配饰等）跨片段是否一致。
+- 角色是否在应该出现的片段中缺失。
+- 同一角色的称谓、性别与身份是否漂移。
 
-<p>资产计划如何交给下游、如何回填真实引用见<a href="/docs/advanced/asset-handoff">资产计划与交接</a>；首帧引用与场景锚定规则见<a href="/docs/advanced/first-frame">首帧与图生视频</a>；模型选型见<a href="/docs/advanced/model-routing">模型路由</a>。</p>
+### 2. 场景连续性
 
-## 全局元数据与连续性锚点
+- 场景地点、时间、天气与光照是否与解析结果一致。
+- 场景切换是否缺少过渡或跳变。
+- 场景 ID 与镜头、片段的引用是否一致。
 
-<p>解析节点从全剧提取 <code>global_metadata</code>，它是跨场景一致性的事实来源；下游只读不改。</p>
+### 3. 动作连续性
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">字段</th>
-<th style="text-align:left">内容</th>
-<th style="text-align:left">消费方</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><code>key_props</code></td>
-<td style="text-align:left">关键道具及 <code>appears_in</code> 场景列表、重要度</td>
-<td style="text-align:left">提示词“本场景关键道具”、道具资产</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>character_outfits</code></td>
-<td style="text-align:left">角色在各场景的服装、发型、配饰</td>
-<td style="text-align:left">提示词“角色服装要求”、服装回填</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>key_locations</code></td>
-<td style="text-align:left">地点名称、<code>appears_in</code>、视觉特征</td>
-<td style="text-align:left">提示词“本场景地点”、场景锚点</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>continuity_notes</code></td>
-<td style="text-align:left">全剧级连续性提醒</td>
-<td style="text-align:left">提示词“连续性要求”</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>audio_atmosphere</code></td>
-<td style="text-align:left">整体音频氛围</td>
-<td style="text-align:left">音频提示词</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>recurring_sounds</code></td>
-<td style="text-align:left">反复出现的环境声、音效</td>
-<td style="text-align:left">音频提示词</td>
-</tr>
-</tbody>
-</table>
+- 动作是否被切断或重复。
+- 同一动作跨片段的方向、姿态与节奏是否衔接。
+- hold / release 类道具动作是否成对出现。
 
-<p>片段级注释由分段节点生成，规则路径与 LLM 路径字段不同：</p>
+### 4. 风格连续性
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">路径</th>
-<th style="text-align:left">字段</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">规则切分</td>
-<td style="text-align:left"><code>main_character</code>、<code>location</code>（固定为 <code>场景{scene_id}</code>）、<code>main_action</code>、<code>split_type</code></td>
-</tr>
-<tr>
-<td style="text-align:left">LLM 切分</td>
-<td style="text-align:left">另含 <code>continuity_id</code>、<code>prev_fragment</code>、<code>split_reason</code>、<code>segment_part</code>、<code>continuity_hints</code></td>
-</tr>
-</tbody>
-</table>
+- 全局风格、色调、镜头语言是否漂移。
+- 片段提示词中的风格描述是否与 `style_profile` 冲突。
+- 是否有片段遗漏风格锚点。
 
-## 提示词约束
+### 5. 时间连续性
 
-<p>转换节点在每个片段提示词中注入四段上下文，来源均为 <code>global_metadata</code> 与片段的 <code>continuity_notes</code>。</p>
+- 片段起始时间是否连续。
+- 镜头与片段时长是否匹配。
+- 是否存在重叠、空洞或倒序。
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">段落</th>
-<th style="text-align:left">生成规则</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">【本场景关键道具】</td>
-<td style="text-align:left">按 <code>appears_in</code> 过滤当前场景；无命中时退回全量道具，重要道具加标记</td>
-</tr>
-<tr>
-<td style="text-align:left">【角色服装要求】</td>
-<td style="text-align:left">全量输出角色服装，不按场景裁剪</td>
-</tr>
-<tr>
-<td style="text-align:left">【本场景地点】</td>
-<td style="text-align:left">按 <code>appears_in</code> 过滤；无命中时退回全量地点</td>
-</tr>
-<tr>
-<td style="text-align:left">【特别注意，连续性要求】</td>
-<td style="text-align:left">原样拼接片段 <code>continuity_notes</code>，不做语义改写</td>
-</tr>
-</tbody>
-</table>
+### 6. 道具连续性
 
-<p>四段内容装入模板的【全剧上下文】区块，并在生成指令中追加【重要约束】：人物外观、道具、场景与上下文保持一致。冲突时以上下文为准，而非模型自由发挥。场景过滤的依据是 <code>appears_in</code>；该字段缺失或没有命中时，段落退回全量列表，宁可多给上下文也不省略约束。</p>
-
-## 六项基础检查
-
-<p>连续性守护节点先执行六项以关键词和数值规则为主的检查，不调用 LLM；契约级检查在其上叠加。</p>
-
-<table>
-<thead>
-<tr>
-<th style="text-align:left">维度</th>
-<th style="text-align:left">判定</th>
-<th style="text-align:left">违规类型</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">角色</td>
-<td style="text-align:left">有对白的角色是否有镜头（含画外音/仅声音角色按台词元素归属）；服装词与配色是否漂移</td>
-<td style="text-align:left"><code>CHARACTER_MISSING</code>（MAJOR）、<code>CHARACTER_APPEARANCE_CHANGE</code> / <code>COLOR_INCONSISTENT</code>（WARNING）</td>
-</tr>
-<tr>
-<td style="text-align:left">场景</td>
-<td style="text-align:left">相邻镜头 <code>scene_id</code> 跳变及占比；过渡镜头、同景别切点与已尝试修复的固有切换不再重复上报</td>
-<td style="text-align:left"><code>SCENE_JUMP</code>（WARNING）、<code>SCENE_TOO_FREQUENT</code>（&gt;30%，MODERATE）</td>
-</tr>
-<tr>
-<td style="text-align:left">动作</td>
-<td style="text-align:left">走/跑/跳/转身/坐下/站起/拿起/放下，仅比较相邻且同一主角镜头，跨镜头的正常动作推进不计断裂</td>
-<td style="text-align:left"><code>ACTION_BREAK</code>（MODERATE，无自动修复）</td>
-</tr>
-<tr>
-<td style="text-align:left">风格</td>
-<td style="text-align:left"><code>AIVideoPrompt.style</code> 去重种类数</td>
-<td style="text-align:left">种类 &gt;2 → <code>STYLE_INCONSISTENT</code>（MODERATE）</td>
-</tr>
-<tr>
-<td style="text-align:left">时间</td>
-<td style="text-align:left">片段起点与前段“起点 + 时长”的差值</td>
-<td style="text-align:left">正差 &gt;0.1 秒 → <code>TIME_GAP</code>（MAJOR）；负差 → <code>TIME_OVERLAP</code>（ERROR）</td>
-</tr>
-<tr>
-<td style="text-align:left">道具</td>
-<td style="text-align:left">按角色追踪持有道具；放下/放在/递给/交给/扔/丢/摔/碰倒/打翻/脱下/摘下后清空持有；台词提到的道具视为话题不计持有</td>
-<td style="text-align:left"><code>PROP_CHANGE</code>（WARNING，无自动修复）</td>
-</tr>
-</tbody>
-</table>
-
-<p>通过条件为 <code>critical_count == 0</code> 且 <code>major_count ≤ 3</code>；任一 CRITICAL 或 MAJOR 超过 3 个即不通过，其余级别只记录。问题签名由类型、片段、场景、严重度、位置与描述前 100 字组成，同一位置同类问题只报一次；描述超过 500 字符截断。每条问题带 <code>source_stage</code>、<code>auto_fixable</code> 与 <code>suggestion</code>，供修复路由使用。</p>
-
-<p>误报边界：词表法对近义表达与隐含动作不敏感；“转头”不在动作词表；缺少分镜或片段时对应检查直接跳过。动作、道具与场景频率类检查标记为 <code>auto_fixable=False</code>，避免用重跑分镜的空转去“修复”启发式判定。</p>
-
-## 契约级检查与快照
-
-<p>主链入口是 <code>check_with_contract(context, contract)</code>：先跑六项基础检查，再叠加契约校验、结构化锚点、跨块校验，最后由工作流追加风格漂移检测并记录状态快照。</p>
-
-<table>
-<thead>
-<tr>
-<th style="text-align:left">检查</th>
-<th style="text-align:left">行为</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">角色长期缺席</td>
-<td style="text-align:left"><code>contract.get_character_appearance_consistency()</code> 报告长期不出现的角色，结构性不可自动修复</td>
-</tr>
-<tr>
-<td style="text-align:left">场景角色一致</td>
-<td style="text-align:left">契约场景的 <code>characters_in_scene</code> 与镜头 <code>scene_id</code> 实际角色对比，缺失触发 <code>CHARACTER_MISSING</code></td>
-</tr>
-<tr>
-<td style="text-align:left">结构化锚点</td>
-<td style="text-align:left"><code>build_anchors_from_contract</code> 生成角色外观 / 场景 / 风格 <code>ContinuityAnchor</code>，逐片段比对并登记到时间线</td>
-</tr>
-<tr>
-<td style="text-align:left">长剧本跨块</td>
-<td style="text-align:left"><code>CrossChunkValidator</code> 检查块间角色突然消失/出现与场景过渡</td>
-</tr>
-<tr>
-<td style="text-align:left">风格漂移</td>
-<td style="text-align:left"><code>PromptStyleGuardian</code> 以关键词重叠度对比全局画像：&lt;0.3 判漂移、&lt;0.6 告警</td>
-</tr>
-<tr>
-<td style="text-align:left">状态快照</td>
-<td style="text-align:left">每轮 <code>take_snapshot</code> 记录角色外观与片段进度；<code>get_snapshot_at_time</code> 返回时间最近者，<code>get_latest_snapshot</code> 取最新</td>
-</tr>
-</tbody>
-</table>
-
-<p>锚点与快照只用于校验和观测：快照不会驱动状态回滚，契约冲突也不会改写已确认的剧本事实，而是转为修复参数或人工项。风格画像优先取自契约的 <code>style_anchor</code>，缺失时按类型推断或检索知识库。</p>
+- 道具是否在应该出现的片段中存在。
+- 道具的颜色、材质、形态是否一致。
+- 道具是否被错误地凭空出现或消失。
 
 ## 修复回路
 
-<p>质量审计与连续性守护都会把问题转换为修复参数，但回流路径不同：审计固定回转换节点，连续性按问题来源回到解析、拆分、切割或转换。</p>
+```mermaid
+flowchart LR
+    A[continuity_check] --> B{有问题?}
+    B -->|无| C[loop_check]
+    B -->|可修复| D[生成修复参数]
+    D --> E{来源阶段}
+    E -->|镜头| F[segment_shot]
+    E -->|片段| G[split_video]
+    E -->|提示词| H[convert_prompt]
+    F --> A
+    G --> A
+    H --> A
+    B -->|严重/耗尽| I[human_intervention]
+    B -->|不可自动修复| C
+```
 
+关键行为：
 
-<div class="mermaid">flowchart TB
-    Input([输入原始剧本]) --&gt; Parse[剧本解析&lt;br/&gt;契约 + 全局元数据]
-    Parse --&gt; Assets[资产计划&lt;br/&gt;资产锚点]
-    Assets --&gt; Segment[镜头拆分]
-    Segment --&gt; Split[片段切割&lt;br/&gt;continuity_notes]
-    Split --&gt; Convert[提示词转换&lt;br/&gt;全剧上下文 + 模板参考 + seed]
-    Convert --&gt; Route[模型路由&lt;br/&gt;首帧引用 + usage 回填]
-    Route --&gt; Audit[质量审计&lt;br/&gt;11 项规则 + LLM]
-    Audit --&gt;|通过| Continuity[连续性守护&lt;br/&gt;基础检查 + 契约锚点 + 跨块 + 风格]
-    Audit -.-&gt;|NEEDS_REPAIR / RETRY| Convert
-    Continuity -.-&gt;|按来源修复| Parse
-    Continuity -.-&gt;|按来源修复| Segment
-    Continuity -.-&gt;|按来源修复| Split
-    Continuity -.-&gt;|按来源修复| Convert
-    Continuity --&gt;|通过| FinalOutput[最终输出&lt;br/&gt;AIVideoInstructions + 资产 + 路由]</div>
+- 修复参数包含问题类型、目标实体、建议动作与来源阶段。
+- 修复后回到**问题来源阶段**，而不是统一重跑全流程。
+- 连续性修复最多 3 次；耗尽后按严重性转人工或继续。
+- 仅剩结构性问题（例如剧本本身缺少过渡）时，记录告警并继续，不阻塞产出。
+- 外观基线只在本轮片段序列内有效，避免跨轮误比较。
 
+## 一致性契约
 
-<p>修复参数按 <code>PipelineNode</code> 写入 <code>state.domain.repair_params</code>，节点只读取自己的键；连续性节点同时设置 <code>needs_continuity_repair</code> 与来源阶段，决策函数返回节点名完成动态路由。修复最多 3 轮（<code>max_continuity_retries</code>），轮次耗尽、存在 CRITICAL 或无法定位来源时转人工。</p>
+一致性契约是镜头与片段共享的轻量约束：
 
-<p>审计状态由严重度规则判定，而不是固定扣到某条分数线：有 ERROR → <code>FAILED</code>；有 CRITICAL → <code>CRITICAL_ISSUES</code>；≥2 个 MAJOR 或 MAJOR+2 个 MODERATE → <code>MAJOR_ISSUES</code>；有 MODERATE → <code>MODERATE_ISSUES</code>；有 WARNING 或检查通过率 &lt;90% → <code>MINOR_ISSUES</code>；全清 → <code>PASSED</code>。</p>
+| 内容 | 作用 |
+| --- | --- |
+| 角色出场场景 | 判断角色是否连续、是否存在空档 |
+| 外观锚点 | 约束服装、发型、配饰等 |
+| 场景锚点 | 约束地点、时间、天气 |
+| 道具锚点 | 约束道具的出现与状态 |
 
-<p>评分改为“检查通过率减去违规扣分”：基础分为通过率（0–1），按 INFO 1%、WARNING 5%、MODERATE 15%、MAJOR 30%、CRITICAL 50%、ERROR 100% 逐项扣减并按数量封顶，最低为 0；乘 100 后写入 <code>score</code> 与 <code>detection_score</code>。结论文本会同时列出警告数与未通过检查名，不再出现“0 个警告问题”却未通过的矛盾描述。</p>
+契约中的角色必须与解析结果一致。镜头规划时如果发现镜头主角色不在契约中，会先补登记再复检，避免无意义地重跑 LLM。
 
-<p>修复结论可核对：<code>repair_issue_count</code> 与 <code>repair_action_count</code> 分列，只有真正执行的修复动作才会通过规则复检更新 <code>post_repair_score</code>，否则保持等于检测分；<code>repair_status</code> 取 <code>repaired</code> / <code>partial</code> / <code>manual_required</code> / <code>no_action_taken</code>，聚合优先级为“空转 &gt; 人工 &gt; 部分/完成”。无自动策略的问题进入 <code>requires_manual_fix</code>，不再反复触发修复循环；有自动策略却零动作会被如实标记为空转。</p>
+## 报告字段
 
-## RAG 模板召回
+`FilmPlan.continuity`：
 
-<p>提示词模板库按相似度检索成功案例，供转换节点参考；默认先查本剧本，名额未满时只读回退到其他剧本的活跃模板。</p>
+| 字段 | 说明 |
+| --- | --- |
+| `score` | 0–100 连续性分数 |
+| `character_states` | 角色状态快照 |
+| `scene_states` | 场景状态快照 |
+| `issues` | 问题列表，包含类型、严重性、实体引用与描述 |
 
-<table>
-<thead>
-<tr>
-<th style="text-align:left">参数</th>
-<th style="text-align:left">默认值</th>
-<th style="text-align:left">作用</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><code>min_similarity_score</code></td>
-<td style="text-align:left">0.80</td>
-<td style="text-align:left">低于阈值的模板不注入</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>top_k</code></td>
-<td style="text-align:left">2</td>
-<td style="text-align:left">每个查询返回的模板数</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>include_global</code></td>
-<td style="text-align:left">true</td>
-<td style="text-align:left">本剧本名额未满时回退到其他剧本模板</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>max_injected_patterns</code></td>
-<td style="text-align:left">6</td>
-<td style="text-align:left">单次任务最多注入的模板数</td>
-</tr>
-</tbody>
-</table>
+`FilmPlan.quality_report`：
 
-<p>检索结果只作为上下文参考，不直接复制；命中模板带 <code>source</code> 与 <code>audit_status</code> 元数据，legacy 模板在检索与注入阶段都会被排除。环境变量可通过 <code>PENSHOT_PROMPT_TEMPLATES__*</code> 覆盖上述默认值。</p>
+| 字段 | 说明 |
+| --- | --- |
+| `report_id` / `script_id` | 报告标识与剧本引用 |
+| `generated_at` | 生成时间 |
+| `overall_score` | 总分 |
+| `verdict` | `PASS` / `WARN` / `FAIL` / `INCONCLUSIVE` |
+| `dimensions` | 结构、完整性、一致性、效率等分项 |
+| `findings` | 发现项，包含 code、severity、message |
 
-<p>跨剧本召回是只读的：不会把其他剧本的模板写回当前剧本，也不会修改对方的审计状态。向量库为空、索引不可用或检索异常时返回空结果，不阻断主流程。详细构建流程见<a href="/docs/knowledge/rag-knowledge-base">RAG 知识库</a>。</p>
+## 调优建议
 
-## 固定视频种子
+| 现象 | 调整 |
+| --- | --- |
+| 片段频繁超长 | 降低 `max_fragment_duration`，或提高切分阈值敏感度 |
+| 提示词频繁过短 | 提高 `prompt_length_min`，补充场景与动作描述 |
+| 角色频繁不一致 | 完善角色描述与外观锚点，减少模糊称谓 |
+| 连续性反复修复 | 检查剧本场景切换是否缺少过渡，或降低自动修复预期 |
+| 审查循环耗尽 | 区分“可自动修复”和“结构性问题”，避免对结构问题反复重试 |
 
-<p>0.4.8 起视频提示词带 <code>seed</code> 字段。转换节点在输出前调用 <code>_apply_video_seed</code>，为所有尚未设置 seed 的片段补齐同一个值：显式配置 <code>ShotConfig.video_seed</code> 时优先采用；未配置时对剔除 <code>metadata</code> / <code>stats</code> 的解析剧本做 SHA-256 取前 8 位十六进制并限制在 2^31-1 内，保证同一剧本重复运行得到同一 seed。</p>
+## 相关实现
 
-<p><code>global_settings</code> 仍只包含 <code>style_consistency</code> 与 <code>use_common_negative_prompt</code>，seed 不写在这里，而是逐片段落在 <code>AIVideoPrompt.seed</code>；模型适配器再把它透传到下游参数（<code>model_adapter</code> 各模型的参数包都带 <code>seed</code>）。资产规格中的 <code>consistency.seed</code> 是独立建议值，供静态资产生成使用。</p>
-
-<p>固定 seed 只稳定同一剧本内的随机性，跨任务沿用同一值只能重现画面风格，不能保证内容正确；执行层若需复现，应记录实际使用的 seed 与模型版本。</p>
-
-## 当前限制
-
-<table>
-<thead>
-<tr>
-<th style="text-align:left">限制</th>
-<th style="text-align:left">现状与影响</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left">快照仅观测</td>
-<td style="text-align:left"><code>take_snapshot</code> 已接入主链，但快照用于记录与回溯，不驱动状态回滚</td>
-</tr>
-<tr>
-<td style="text-align:left">锚点为结构校验</td>
-<td style="text-align:left">契约锚点比对字段与文本，不生成图像，也不纠正上游已确认的剧本事实</td>
-</tr>
-<tr>
-<td style="text-align:left">风格漂移基于关键词</td>
-<td style="text-align:left"><code>PromptStyleGuardian</code> 以英文关键词重叠度估算，中文为主或措辞差异大时会误判</td>
-</tr>
-<tr>
-<td style="text-align:left">词表法启发式</td>
-<td style="text-align:left">近义动作、道具动词变化仍可能误报；相关检查标记为不可自动修复</td>
-</tr>
-<tr>
-<td style="text-align:left">跨块校验偏保守</td>
-<td style="text-align:left">只在长剧本分块时检查块间角色与场景过渡，单块任务不触发</td>
-</tr>
-<tr>
-<td style="text-align:left">跨剧本只读</td>
-<td style="text-align:left">其他剧本的模板只参与召回，不回写；本剧本索引仍需单独构建与迁移</td>
-</tr>
-</tbody>
-</table>
-
-<p>节点级输入输出与失败降级见<a href="/docs/core-design/nodes">工作流节点</a>；全局编排与路由见<a href="/docs/core-design/architecture">技术架构</a>；知识库构建细节见<a href="/docs/knowledge/rag-knowledge-base">RAG 知识库</a>。</p>
+- 质量审查：`agents/quality_validator/`
+- 连续性检查：`agents/quality_validator/continuity/`
+- 一致性契约：`consistency_contract.py`
+- 修复参数生成：`continuity_repair_generator.py`

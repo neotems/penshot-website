@@ -1,17 +1,23 @@
 ---
 title: "文档总览"
 sidebar_label: "文档总览"
-description: "PenShot 文档入口：快速开始、核心设计、进阶能力、集成接口、检索记忆与版本说明。"
-keywords: ["PenShot 文档","文档总览","剧本分镜智能体","快速开始","架构设计","API 参考"]
+description: "PenShot 1.0 文档入口：从快速开始到架构、契约、插件与多端集成。"
+keywords: ["PenShot 文档","1.0","FilmPlan","LangGraph","插件 SPI","快速开始"]
 slug: /
 sidebar_position: 0
 ---
 
-<p>PenShot（<code>story-shot-agent</code>）把任意长度的剧本拆成 5 秒级、角色与场景连贯的 AI 视频分镜提示词包，并附带资产计划与模型路由结果。本页是文档入口：<code>/docs/latest/</code> 始终指向最新版本，<code>/docs/v1.0/</code>、<code>/docs/v0.4.9/</code> 保留对应版本的文档快照。</p>
+PenShot（`story-shot-agent`）是一套面向短剧本的**可验证分镜规划引擎**。它把剧本转换为统一的 `FilmPlan` 契约，包含镜头、片段、提示词、资产计划、模型路由、质量报告与连续性结果，供下游视频生成、资产生产与剪辑工具消费。
+
+当前文档基线为 **v1.x（1.0.0）**。与 0.x 相比，1.0 重新划分了包结构，默认编排迁移到 LangGraph，新增共享契约快照、插件 SPI、能力协商、窗口规划与 NeoTask 任务治理，同时移除了社区版中的长期记忆、RAG 与内置视频生成能力。
 
 :::note
 
-当前文档基线：**v1.x**（最新版本）。历史版本请使用导航栏的版本文档菜单切换到 **v0.x**，或直接访问 <code>/docs/v0.4.9/</code>。
+- 最新版本路径：`/docs/latest/`
+- 固定版本路径：`/docs/v1.0/`
+- 历史版本：`/docs/v0.4.9/`
+
+版本升级只需调整 `versions.json`，外部链接与导航无需同步修改。
 
 :::
 
@@ -19,38 +25,41 @@ sidebar_position: 0
 
 | 目标 | 文档 |
 | --- | --- |
-| 5 分钟跑通第一个分镜任务 | [快速开始](./getting-started/quick-start.md) |
+| 了解 1.0 的定位、能力与边界 | [项目概览](./getting-started/overview.md) |
+| 完成安装并跑通第一次规划 | [快速开始](./getting-started/quick-start.md) |
 | 用容器启动 REST 服务 | [Docker 部署](./getting-started/docker.md) |
-| 了解项目定位与能力边界 | [项目概览](./getting-started/overview.md) |
-| 按版本查看变更与迁移 | [更新日志](./getting-started/changelog.md) |
+| 查看 1.0 的变更与版本策略 | [更新日志](./getting-started/changelog.md) |
 
 ## 核心设计
 
-- [技术架构](./core-design/architecture.md)：十二个注册节点、八态决策路由与循环防护
-- [工作流节点](./core-design/nodes.md)：八个业务节点的输入、规则与降级
-- [一致性策略](./core-design/consistency.md)：一致性契约、资产锚点与修复回路
-- [检查点与恢复](./core-design/checkpoint.md)：状态落盘与任务恢复的当前能力
-- [核心实现](./core-design/core-implementation.md)：分层结构、记忆与任务池实现
-- [开发者指南](./core-design/dev-guide.md)：本地开发、调试与扩展
+- [整体架构](./core-design/architecture.md)：分层、目录职责、双编排与依赖方向
+- [共享契约](./core-design/contracts.md)：`FilmPlan` 结构、Schema 校验与生产语义校验
+- [工作流节点](./core-design/nodes.md)：12 个图节点、条件边、回滚与循环防护
+- [一致性与质量](./core-design/consistency.md)：质量门禁、连续性检查与修复回路
+- [检查点与恢复](./core-design/checkpoint.md)：SQLite/内存检查点、恢复边界
+- [运行时装配](./core-design/runtime.md)：`CommunityRuntime`、端口解析、能力协商
+- [开发者指南](./core-design/dev-guide.md)：本地开发、测试与契约同步
 
 ## 进阶能力
 
+- [窗口规划](./advanced/window-planning.md)：按场景索引分段处理长剧本
 - [资产计划与交接](./advanced/asset-handoff.md)：声明式资产、下游生成与回填
-- [模型路由](./advanced/model-routing.md)：能力注册表、路由决策与专属提示词
-- [首帧与图生视频](./advanced/first-frame.md)：两段式生成与场景锚定
+- [模型路由](./advanced/model-routing.md)：能力注册表、规则匹配与提示词适配
+- [首帧与图生视频](./advanced/first-frame.md)：两段式生成与首帧指令
+- [人工介入与审批](./advanced/human-in-the-loop.md)：暂停、审批与恢复
 
 ## 集成与接口
 
-- [集成指南](./integrations/integration.md)：Python SDK、REST API 与返回结构
-- [MCP 服务](./integrations/mcp.md)：七个工具契约与客户端配置
+- [集成指南](./integrations/integration.md)：Python SDK、CLI、REST 与返回结构
+- [MCP 服务](./integrations/mcp.md)：7 个 MCP 工具与客户端配置
+- [插件开发](./integrations/plugins.md)：清单、能力、端口与 `FilmPlan` 增强
 
 ## 检索与记忆
 
-- [记忆系统](./knowledge/memory.md)：三层记忆的写入与召回
-- [RAG 知识库](./knowledge/rag-knowledge-base.md)：知识库构建与模板检索
+- [上下文与本地检索](./knowledge/context-retrieval.md)：短期记忆、模板召回与端口边界
 
 :::tip
 
-文档同时提供版本路径与 latest 别名：`/docs/latest/quick-start` 等入口始终指向最新版本，升级 PenShot 后无需更换收藏或外部链接；需要固定行为时，再使用 `/docs/v0.4.9/` 这类版本快照。
+如果你只想确认“能不能用”，直接阅读[快速开始](./getting-started/quick-start.md)；如果你要判断“能不能接入现有系统”，先看[共享契约](./core-design/contracts.md)与[集成指南](./integrations/integration.md)。
 
 :::
