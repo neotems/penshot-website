@@ -140,12 +140,12 @@ const config: Config = {
             {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
             {label: '技术博客', href: 'https://pengline.cn'},
             {
-              label: '社区',
-              href: 'https://github.com/neopen/story-shot-agent/discussions',
-            },
-            {
               label: '更新日志',
               href: 'https://github.com/neopen/story-shot-agent/releases',
+            },
+            {
+              label: '社区',
+              href: 'https://github.com/neopen/story-shot-agent/discussions',
             },
             
             {label: 'PyPI', href: 'https://pypi.org/project/penshot/'},
