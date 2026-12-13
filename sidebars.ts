@@ -11,6 +11,9 @@ const sidebars: SidebarsConfig = {
       items: [
         'getting-started/overview',
         'getting-started/quick-start',
+        'getting-started/end-to-end',
+        'getting-started/entry-guide',
+        'getting-started/glossary',
         'getting-started/docker',
         'getting-started/changelog',
       ],
