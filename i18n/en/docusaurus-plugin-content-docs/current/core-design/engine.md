@@ -1,211 +1,94 @@
 ---
 title: "Engine Layer"
 sidebar_label: "Engine Layer"
-description: "The engine port directory, executors, Native pipeline, LangGraph internals, response mapping, and retrieval."
-keywords: ["engine","port","ExecutionPort","NativeCommunityPipeline","LangGraph","response mapping","workflow internals"]
+description: "The three parts of engine: port catalog, executors, and the Native pipeline, plus workflow support components and failure boundaries."
+keywords: ["engine","ports","ExecutionPort","NativeCommunityPipeline","LangGraph","response mapping"]
 sidebar_position: 5
 ---
 
-`engine` is the implementation layer of "how planning is executed", split into three parts:
+`engine` answers "how planning is executed", in three parts:
 
 | Subdirectory | Responsibility |
 | --- | --- |
 | `engine/ports` | Frozen protocols, default implementations, and port resolution |
-| `engine/execution` | Use case executors and sequential Stage execution |
-| `engine/community` | Assembly of the community implementation, Native pipeline, and LangGraph workflow |
+| `engine/execution` | Use-case executors and sequential stage execution |
+| `engine/community` | Community assembly, Native pipeline, and the LangGraph workflow |
 
-For the external view of runtime assembly, see [Runtime Assembly](./runtime.md); this page focuses on the internal structure and component responsibilities.
+For the external view see [Runtime Assembly](./runtime.md); for node semantics see [Workflow Nodes](./nodes.md).
 
-## Port directory
+## Port Catalog
 
-`PortName` is the **frozen port set** that the community commits to plugins. Unregistered port names are rejected, preventing plugins from depending on internal extension points that are not promised.
+`PortName` is the **frozen port set** the community promises to plugins; unregistered names are rejected.
 
-| Port | Protocol | Consumer |
+| Port | Protocol | Consumers |
 | --- | --- | --- |
 | `knowledge` | `KnowledgePort` | Runtime, Native, workflow |
 | `memory` | `MemoryPort` | Runtime, workflow |
 | `cache` | `CachePort` | Runtime, workflow, LLM cache |
 | `model_adapter` | `ModelAdapterPort` | Runtime, workflow |
 | `planning_engine` | `PlanningEngine` | `sdk.facade.plan` |
-| `workflow_factory` | `WorkflowFactoryPort` | NeoTask task factory |
-| `human_decision` | `HumanDecisionPort` | NeoTask task factory |
+| `workflow_factory` / `human_decision` | Dedicated ports | NeoTask task factory |
 | `stage_factory` | `StageFactoryPort` | `CommunityEngine` |
-| `checkpoint_store` | `CheckpointStorePort` | `MultiAgentPipeline` |
-| `observability_exporter` | `ObservabilityExporterPort` | `MultiAgentPipeline` |
+| `checkpoint_store` / `observability_exporter` | Dedicated ports | `MultiAgentPipeline` |
 
-Each `PortSpec` declares the protocol, the consumers, and the version (`SPI_VERSION="1.0"`). `SPI_DEPRECATIONS` is currently empty; before removing any SPI, a deprecation record must be kept for at least one minor version.
-
-Resolution priority is uniform:
-
-```text
-explicit injection > provided by PluginRegistry > community default implementation
-```
+Each `PortSpec` declares protocol, consumers, and version (`SPI_VERSION="1.0"`). Resolution order is always **explicit > plugin > community default**.
 
 ## Executors
 
-### `CreateShotPlan`
-
-An application-layer use case responsible for:
-
-1. Receiving a `PlanningRequest`.
-2. Calling `PlanningEngine.plan()`.
-3. Deciding where to execute through `ExecutionPort`.
-4. Returning a `FilmPlan`.
-
-It contains no business rules and does not construct agents directly.
-
-### `ExecutionPort`
-
-| Implementation | Behavior |
+| Component | Role |
 | --- | --- |
-| `InlineExecutionAdapter` | Executes in the current thread/event loop; the default |
-| Custom executor | Thread pool, process pool, or a remote runtime |
+| `CreateShotPlan` | Takes a `PlanningRequest`, calls `PlanningEngine.plan()`, runs through `ExecutionPort`, returns `FilmPlan` |
+| `InlineExecutionAdapter` | Default executor, runs in the current thread or event loop |
+| `StageRunner` | Runs stages in order with a unified sync/async call and surfaces failures |
 
-### `StageRunner`
+Executors hold no business rules and never construct agents.
 
-Executes a list of Stages in order and provides:
+## Native Pipeline
 
-- A unified synchronous and asynchronous invocation.
-- Propagation of single-stage failures to the orchestrator, which decides whether to retry or repair.
-- Non-empty validation of return values, preventing `None` from leaking downstream.
-
-## Native pipeline
-
-`NativeCommunityPipeline` chains only the community core Stages, without depending on LangGraph, a task queue, checkpoints, or artifact persistence.
+`NativeCommunityPipeline` chains only community core stages; it needs no LangGraph, task queue, checkpoint, or artifact persistence.
 
 <div class="mermaid">flowchart LR
-    A[create_film_plan] --&gt; B[before enhancement]
-    B --&gt; C[Script parsing]
-    C --&gt; D[Window slicing]
-    D --&gt; E[Write parsing view]
-    E --&gt; F[Write character knowledge]
-    F --&gt; G[Shot planning]
-    G --&gt; H[Fragment splitting]
-    H --&gt; I[Prompt conversion]
-    I --&gt; J[Write prompt knowledge]
-    J --&gt; K[Quality audit]
-    K --&gt; L[Continuity check]
-    L --&gt; M[Cross-window state merge]
-    M --&gt; N[after enhancement]
-    N --&gt; O[Return FilmPlan]</div>
+    A[before enhancers] --&gt; B[script parsing] --&gt; C[window slicing] --&gt; D[shot planning] --&gt; E[fragment split] --&gt; F[prompt conversion] --&gt; G[quality audit] --&gt; H[continuity check] --&gt; I[cross-window merge] --&gt; J[after enhancers]</div>
 
-Key behaviors:
+- `scene_range` slices scenes after parsing and prefixes shot and fragment IDs.
+- Parsing and prompt results are written to the knowledge port; failures only warn.
+- Continuity may read `continuity_context` and write anchors back to the memory port.
+- Any stage returning `None` raises `CommunityPlanningError`.
 
-- The assembly order is controlled by `create_film_plan` and the `upsert_*` projection functions, rather than assembling dictionaries directly.
-- `scene_range` slices scenes after parsing and prefixes shot/fragment IDs.
-- Knowledge is written to the knowledge port after parsing and prompt generation; failures only raise warnings.
-- The continuity check can use `continuity_context` to compute cross-window issues.
-- Continuity anchors can be written to the memory port for recall by the next window.
-- Plugin `before` enhancements run early in planning, and `after` enhancements run before returning.
-- Any Stage returning `None` raises `CommunityPlanningError`.
+## Workflow Support Components
 
-## LangGraph workflow internals
-
-For the public nodes and decisions, see [Workflow Nodes](./nodes.md). The workflow directory also contains the following supporting components:
-
-| Component | Responsibility |
+| Component | Role |
 | --- | --- |
-| `workflow_orchestrator.py` | Graph execution, state initialization, event loop, and shutdown |
-| `workflow_nodes.py` | The 12 node implementations |
-| `workflow_decision.py` | Conditional edges and decision routing |
-| `workflow_models.py` | The `MultiAgentPipeline` public facade |
-| `workflow_state_types.py` | Workflow state, loop counters, and error state |
-| `workflow_memory.py` | Memory wrappers for stage results, statistics, issues, and success patterns |
-| `workflow_logger.py` | Structured logging and observability export |
-| `workflow_error_handler.py` | Error classification, severity levels, and handling actions |
-| `workflow_output_fixer.py` | Restoring legacy views from `FilmPlan` and repairing fragment output |
-| `workflow_film_plan.py` | `FilmPlan` assembly, projection, and view conversion |
-| `workflow_plugin_host.py` | Plugin discovery, enhancers, and port integration |
-| `workflow_checkpointer.py` | SQLite/in-memory checkpoints |
+| `workflow_orchestrator` / `workflow_nodes` / `workflow_decision` | Graph execution, 12 nodes, conditional edges |
+| `workflow_state_types` / `workflow_memory` | State, loop counters, stage memory |
+| `workflow_error_handler` | Error classification, severity, and actions |
+| `workflow_output_fixer` / `workflow_film_plan` | `FilmPlan` assembly, projections, compatibility repair |
+| `workflow_checkpointer` / `workflow_plugin_host` / `workflow_logger` | Checkpoints, plugin wiring, structured logs |
 
-### Error model
-
-`workflow_error_handler` defines:
+### Error Model
 
 | Dimension | Values |
 | --- | --- |
 | Error type | `network`, `timeout`, `rate_limit`, `validation`, `config`, `business`, `unknown` |
-| Severity level | `low`, `medium`, `high`, `critical` |
-| Handling action | `retry`, `delay_retry`, `repair`, `human`, `abort`, `ignore` |
+| Severity | `low`, `medium`, `high`, `critical` |
+| Action | `retry`, `delay_retry`, `repair`, `human`, `abort`, `ignore` |
 
-The error type determines the action, and the severity level determines whether escalation occurs. Configuration errors default to `critical`, and network errors default to `high`.
+Type chooses the action, severity decides escalation; config errors default to `critical`, network errors to `high`.
 
-### Output repair and compatibility views
+### Output Repair
 
-The job of `workflow_output_fixer` is not to "guess the result" but to:
+`workflow_output_fixer` reads the canonical aggregate `domain.film_plan` first and projects `parsed_script`, `shot_sequence`, `fragment_sequence`, `instructions`, and `audit_report`. Only when that view is missing does it fall back to flat legacy checkpoint fields, fixing fragment indices and the timeline.
 
-- Prefer reading the canonical aggregate root from `domain.film_plan`.
-- Project `parsed_script`, `shot_sequence`, `fragment_sequence`, `instructions`, and `audit_report` from `FilmPlan`.
-- Fall back to the flat fields of legacy checkpoints only when the canonical view is missing.
-- Repair fragment indices, statistics, and timelines so that legacy state does not contaminate the new contract.
+## Response Mapping
 
-### Structured logging
+`engine/community/response.py` converts a `FilmPlan` into a task result: `film_plan`, `script_analysis`, `shot_sequence`, `fragment_sequence`, `instructions`, `audit_report`, `asset_plan`, `continuity_issues`. `plan_to_breakdown` serves the sync path and returns the same keys as async tasks.
 
-`WorkflowLogger` records:
+## Failures and Boundaries
 
-| Type | Events |
+| Case | Behavior |
 | --- | --- |
-| `workflow_start` / `workflow_end` | Workflow lifecycle |
-| `node_enter` / `node_exit` | Node duration |
-| `decision` | Decisions and routing |
-| `retry` | Retries and backoff |
-| `human_intervention` | Human pause/resume |
-| `error` | Errors |
-| `performance` / `metric` | Performance and metrics |
-
-Logs can also be written to `ObservabilityExporterPort`; when it is not configured, only local logs are written.
-
-## Response mapping
-
-`engine/community/response.py` converts a `FilmPlan` into a task result:
-
-| Field | Source |
-| --- | --- |
-| `film_plan` | The simplified contract |
-| `script_analysis` | `FilmPlan` projection |
-| `shot_sequence` | `FilmPlan` projection |
-| `fragment_sequence` | `FilmPlan` projection |
-| `instructions` | Compatibility instruction set |
-| `audit_report` | Quality report |
-| `asset_plan` | Asset plan |
-| `continuity_issues` | Continuity issues |
-
-`plan_to_breakdown` is intended for the synchronous path and returns the same keys as asynchronous tasks, so callers do not need to distinguish between two structures.
-
-## Continuity helpers
-
-`engine/community/continuity.py` provides:
-
-- Mapping from severity levels to `FilmPlan` issue levels.
-- Continuity score deductions (`ERROR=25`, `WARNING=10`, `INFO=0`).
-- Cross-window state merging and gap checks.
-- Writing the character/scene anchors of the current round back to `FilmPlan.continuity`.
-
-## Retrieval implementation
-
-`engine/community/retrieval` provides the community default implementations:
-
-- Script knowledge base (JSON).
-- Lexical scoring.
-- Prompt template recall.
-- Short-term memory management.
-
-These implementations are used only when the ports have not been replaced; see [Context and Local Retrieval](../knowledge/context-retrieval.md) for details.
-
-## Failures and boundaries
-
-| Scenario | Behavior |
-| --- | --- |
-| A Stage returns `None` | Raises `CommunityPlanningError` |
+| Stage returns `None` | Raises `CommunityPlanningError` |
 | Empty script | Raises `ValueError` |
-| Unregistered port name | Rejected at registration time |
-| Plugin port not authorized | Resolution fails and raises a warning |
-| Legacy checkpoint fields incompatible | Falls back to the canonical view or rebuilds |
-| SQLite unavailable | Checkpoints fall back to memory |
-
-## Related implementation
-
-- Ports: `engine/ports/`
-- Executors: `engine/execution/`
-- Community implementation: `engine/community/`
-- Response mapping: `engine/community/response.py`
+| Unregistered port / unauthorized plugin port | Rejected at registration or resolution |
+| Incompatible legacy checkpoint fields | Falls back to the canonical view or rebuilds |
+| SQLite unavailable | Checkpoints degrade to memory |
