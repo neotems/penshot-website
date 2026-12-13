@@ -84,6 +84,20 @@ print(film_plan.script.script_id)
 print(film_plan.model_dump_json(by_alias=True, indent=2))
 ```
 
+The output is a contract-shaped `FilmPlan`; its backbone looks like this:
+
+```json
+{
+  "schema": "penshot.film_plan",
+  "status": "READY",
+  "shots": [{ "shot_id": "shot_001", "duration_seconds": 4.63 }],
+  "fragments": [{ "fragment_id": "fragment_001", "segment_index": 1 }],
+  "prompts": [{ "prompt_id": "prompt_001", "target_id": "fragment_001" }]
+}
+```
+
+For the full output and a field-by-field reading, see [End-to-End Example](./end-to-end.md).
+
 Common `policy` fields:
 
 | Field | Default | Effect |
@@ -167,6 +181,8 @@ After the MCP client starts this command over stdio, it can call the seven tools
 
 ## Next steps
 
+- See the full artifact: [End-to-End Example](./end-to-end.md)
+- Choose a transport: [Choosing an Entry Point](./entry-guide.md)
 - Understand the output fields: [Shared contract](../core-design/contracts.md)
 - See the full interfaces: [Integration guide](../integrations/integration.md)
 - Handle long screenplays: [Window planning](../advanced/window-planning.md)

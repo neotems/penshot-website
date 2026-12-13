@@ -27,7 +27,10 @@ Version upgrades only require adjusting `versions.json`; external links and navi
 | --- | --- |
 | Understand the positioning, capabilities, and boundaries of 1.0 | [Project overview](./getting-started/overview.md) |
 | Complete the installation and run your first planning pass | [Quick start](./getting-started/quick-start.md) |
+| See what the output actually looks like | [End-to-end example](./getting-started/end-to-end.md) |
+| Decide between SDK, CLI, REST, and MCP | [Choosing an entry point](./getting-started/entry-guide.md) |
 | Start the REST service with a container | [Docker deployment](./getting-started/docker.md) |
+| Look up an unfamiliar term | [Glossary](./getting-started/glossary.md) |
 | Review the 1.0 changes and versioning policy | [Changelog](./getting-started/changelog.md) |
 
 ## Core design
