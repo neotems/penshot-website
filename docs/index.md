@@ -35,6 +35,7 @@ PenShot（`story-shot-agent`）是一套面向短剧本的**可验证分镜规�
 - [整体架构](./core-design/architecture.md)：分层、目录职责、双编排与依赖方向
 - [共享契约](./core-design/contracts.md)：`FilmPlan` 结构、Schema 校验与生产语义校验
 - [领域模型与词表](./core-design/domain.md)：规划策略、阶段、任务状态与工作流词表
+- [能力体系与协商](./core-design/capabilities.md)：能力声明、版本匹配与插件优先级
 - [运行时装配](./core-design/runtime.md)：`CommunityRuntime`、端口解析、能力协商
 - [引擎层](./core-design/engine.md)：端口目录、执行器、Native 流水线与工作流内部组件
 - [智能体层](./core-design/agents.md)：六个智能体的 LLM/规则双实现与降级
@@ -59,6 +60,8 @@ PenShot（`story-shot-agent`）是一套面向短剧本的**可验证分镜规�
 ## 集成与接口
 
 - [集成指南](./integrations/integration.md)：Python SDK、CLI、REST 与返回结构
+- [命令行工具](./integrations/cli.md)：命令、参数、同步/异步模式与批量文件
+- [异步任务](./integrations/neotask.md)：队列、优先级、批次、审批与恢复
 - [MCP 服务](./integrations/mcp.md)：7 个 MCP 工具与客户端配置
 - [插件开发](./integrations/plugins.md)：清单、能力、端口与 `FilmPlan` 增强
 

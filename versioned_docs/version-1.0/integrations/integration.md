@@ -79,7 +79,7 @@ agent = create_penshot_agent(
 | `batch_breakdown_async(...)` | `list[PenshotResult]` | 批量异步 |
 | `get_queue_status()` | dict | 队列状态 |
 | `get_stats()` | dict | 统计 |
-| `set_max_concurrent(n)` | None | 动态调整并发 |
+| `set_max_concurrent(n)` | None | 设置并发；NeoTask 下运行中调整会抛出 `NotImplementedError` |
 | `shutdown()` | None | 等待任务后关闭 |
 
 `breakdown_script_async` 参数：
@@ -261,6 +261,8 @@ agent = create_penshot_agent(
 ## 相关文档
 
 - [共享契约](../core-design/contracts.md)
+- [命令行工具](./cli.md)
+- [异步任务（NeoTask）](./neotask.md)
 - [MCP 服务](./mcp.md)
 - [插件开发](./plugins.md)
 - [Docker 部署](../getting-started/docker.md)
