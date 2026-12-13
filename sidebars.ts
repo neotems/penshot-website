@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
         'core-design/architecture',
         'core-design/contracts',
         'core-design/domain',
+        'core-design/capabilities',
         'core-design/runtime',
         'core-design/engine',
         'core-design/agents',
@@ -56,7 +57,13 @@ const sidebars: SidebarsConfig = {
       label: '集成与接口',
       collapsible: true,
       collapsed: false,
-      items: ['integrations/integration', 'integrations/mcp', 'integrations/plugins'],
+      items: [
+        'integrations/integration',
+        'integrations/cli',
+        'integrations/neotask',
+        'integrations/mcp',
+        'integrations/plugins',
+      ],
     },
     {
       type: 'category',

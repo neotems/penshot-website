@@ -423,7 +423,7 @@ const copy = {
       eyebrow: 'Documentation',
       title: '从快速开始到源码细节',
       text: '文档按使用路径组织：先跑通，再理解双编排与契约，然后掌握窗口、资产、路由与首帧，最后接入异步任务、插件与多端接口。',
-      all: '浏览全部 29 篇文档',
+      all: '浏览全部 32 篇文档',
       changelog: '查看更新日志',
       items: [
         {slug: 'quick-start', cat: '开始使用', title: '快速开始', body: '安装、配置 LLM，用 SDK 跑通第一次 FilmPlan 规划。'},
@@ -638,7 +638,7 @@ const copy = {
       eyebrow: 'Documentation',
       title: 'From quick start to source details',
       text: 'Organized by usage path: get running, understand the dual orchestration and contract, then master windows, assets, routing and first frames, and finally async tasks, plugins and integrations.',
-      all: 'Browse all 29 docs',
+      all: 'Browse all 32 docs',
       changelog: 'View changelog',
       items: [
         {slug: 'quick-start', cat: 'Getting started', title: 'Quick start', body: 'Install, configure an LLM and produce your first FilmPlan with the SDK.'},
