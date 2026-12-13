@@ -1,17 +1,23 @@
 ---
-title: "Documentation"
-sidebar_label: "Documentation"
-description: "PenShot docs entry: quick start, core design, advanced capabilities, integrations, retrieval and versioning."
-keywords: ["PenShot docs","documentation","screenplay storyboard agent","quick start","architecture","API reference"]
+title: "Documentation Overview"
+sidebar_label: "Documentation Overview"
+description: "Entry point for the PenShot 1.0 documentation: from quick start to architecture, contracts, plugins, and multi-client integration."
+keywords: ["PenShot documentation","1.0","FilmPlan","LangGraph","plugin SPI","quick start"]
 slug: /
 sidebar_position: 0
 ---
 
-<p>PenShot (<code>story-shot-agent</code>) turns a screenplay of any length into coherent 5-second AI video storyboard prompts, together with an asset plan and model routing results. This page is the docs entry: <code>/docs/latest/</code> always points to the newest version, while <code>/docs/v1.0/</code> and <code>/docs/v0.4.9/</code> keep a snapshot of each version.</p>
+PenShot (`story-shot-agent`) is a **verifiable storyboard planning engine** for short screenplays. It converts a screenplay into a unified `FilmPlan` contract containing shots, fragments, prompts, asset plans, model routing, quality reports, and continuity results, for consumption by downstream video generation, asset production, and editing tools.
+
+The current documentation baseline is **v1.x (1.0.0)**. Compared with 0.x, 1.0 reorganizes the package structure, moves the default orchestration to LangGraph, and adds shared contract snapshots, a plugin SPI, capability negotiation, window planning, and NeoTask task governance, while removing long-term memory, RAG, and built-in video generation from the Community edition.
 
 :::note
 
-Current docs baseline: **v1.x** (latest). For older behaviour, switch to **v0.x** in the version menu or open <code>/docs/v0.4.9/</code>.
+- Latest version path: `/docs/latest/`
+- Pinned version path: `/docs/v1.0/`
+- Historical version: `/docs/v0.4.9/`
+
+Version upgrades only require adjusting `versions.json`; external links and navigation do not need to be updated accordingly.
 
 :::
 
@@ -19,38 +25,41 @@ Current docs baseline: **v1.x** (latest). For older behaviour, switch to **v0.x*
 
 | Goal | Document |
 | --- | --- |
-| Ship your first storyboard task in 5 minutes | [Quick start](./getting-started/quick-start.md) |
-| Run the REST service in a container | [Docker deployment](./getting-started/docker.md) |
-| Understand the scope and limits | [Project overview](./getting-started/overview.md) |
-| Review changes and migrations per version | [Changelog](./getting-started/changelog.md) |
+| Understand the positioning, capabilities, and boundaries of 1.0 | [Project overview](./getting-started/overview.md) |
+| Complete the installation and run your first planning pass | [Quick start](./getting-started/quick-start.md) |
+| Start the REST service with a container | [Docker deployment](./getting-started/docker.md) |
+| Review the 1.0 changes and versioning policy | [Changelog](./getting-started/changelog.md) |
 
 ## Core design
 
-- [Architecture](./core-design/architecture.md): twelve registered nodes, eight-state routing and loop guards
-- [Workflow nodes](./core-design/nodes.md): inputs, rules and fallbacks of the eight business nodes
-- [Consistency strategy](./core-design/consistency.md): contracts, asset anchors and repair loops
-- [Checkpoint and recovery](./core-design/checkpoint.md): current capabilities of state persistence and task recovery
-- [Core implementation](./core-design/core-implementation.md): layering, memory and task pool internals
-- [Developer guide](./core-design/dev-guide.md): local development, debugging and extension
+- [Architecture](./core-design/architecture.md): layering, directory responsibilities, dual orchestration, and dependency direction
+- [Shared contract](./core-design/contracts.md): `FilmPlan` structure, schema validation, and production semantic validation
+- [Workflow nodes](./core-design/nodes.md): 12 graph nodes, conditional edges, rollback, and loop guards
+- [Consistency and quality](./core-design/consistency.md): quality gates, continuity checks, and repair loops
+- [Checkpoints and recovery](./core-design/checkpoint.md): SQLite/in-memory checkpoints and recovery boundaries
+- [Runtime assembly](./core-design/runtime.md): `CommunityRuntime`, port resolution, and capability negotiation
+- [Developer guide](./core-design/dev-guide.md): local development, testing, and contract synchronization
 
 ## Advanced capabilities
 
-- [Asset plan and handoff](./advanced/asset-handoff.md): declarative assets, downstream generation and manifest backfill
-- [Model routing](./advanced/model-routing.md): capability registry, routing decisions and per-model prompts
-- [First frame and image-to-video](./advanced/first-frame.md): two-stage generation and scene anchoring
+- [Window planning](./advanced/window-planning.md): process long screenplays in segments by scene index
+- [Asset plan and handoff](./advanced/asset-handoff.md): declarative assets, downstream generation, and backfill
+- [Model routing](./advanced/model-routing.md): capability registry, rule matching, and prompt adaptation
+- [First frame and image-to-video](./advanced/first-frame.md): two-stage generation and first-frame instructions
+- [Human intervention and approval](./advanced/human-in-the-loop.md): pause, approval, and resume
 
-## Integrations
+## Integrations and interfaces
 
-- [Integration guide](./integrations/integration.md): Python SDK, REST API and response shapes
-- [MCP server](./integrations/mcp.md): seven tool contracts and client configuration
+- [Integration guide](./integrations/integration.md): Python SDK, CLI, REST, and response structures
+- [MCP service](./integrations/mcp.md): 7 MCP tools and client configuration
+- [Plugin development](./integrations/plugins.md): manifest, capabilities, ports, and `FilmPlan` enhancement
 
 ## Retrieval and memory
 
-- [Memory system](./knowledge/memory.md): writes and recall across the three memory layers
-- [RAG knowledge base](./knowledge/rag-knowledge-base.md): knowledge base construction and template retrieval
+- [Context and local retrieval](./knowledge/context-retrieval.md): short-term memory, template recall, and port boundaries
 
 :::tip
 
-Docs expose both version paths and a latest alias: entry points such as `/docs/latest/` always follow the newest version, so you can keep bookmarks and external links across upgrades. Pin a snapshot such as `/docs/v0.4.9/` when you need to reproduce older behaviour.
+If you only want to confirm whether it is usable, read [Quick start](./getting-started/quick-start.md) directly; if you need to judge whether it can be integrated into an existing system, start with [Shared contract](./core-design/contracts.md) and [Integration guide](./integrations/integration.md).
 
 :::
