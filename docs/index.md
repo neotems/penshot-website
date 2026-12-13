@@ -27,7 +27,10 @@ PenShot（`story-shot-agent`）是一套面向短剧本的**可验证分镜规�
 | --- | --- |
 | 了解 1.0 的定位、能力与边界 | [项目概览](./getting-started/overview.md) |
 | 完成安装并跑通第一次规划 | [快速开始](./getting-started/quick-start.md) |
+| 看清输出到底长什么样 | [端到端示例](./getting-started/end-to-end.md) |
+| 决定用 SDK、CLI、REST 还是 MCP | [入口选型](./getting-started/entry-guide.md) |
 | 用容器启动 REST 服务 | [Docker 部署](./getting-started/docker.md) |
+| 查一个看不懂的术语 | [术语表](./getting-started/glossary.md) |
 | 查看 1.0 的变更与版本策略 | [更新日志](./getting-started/changelog.md) |
 
 ## 核心设计

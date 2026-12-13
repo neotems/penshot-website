@@ -84,6 +84,20 @@ print(film_plan.script.script_id)
 print(film_plan.model_dump_json(by_alias=True, indent=2))
 ```
 
+输出是契约化的 `FilmPlan`，主干长这样：
+
+```json
+{
+  "schema": "penshot.film_plan",
+  "status": "READY",
+  "shots": [{ "shot_id": "shot_001", "duration_seconds": 4.63 }],
+  "fragments": [{ "fragment_id": "fragment_001", "segment_index": 1 }],
+  "prompts": [{ "prompt_id": "prompt_001", "target_id": "fragment_001" }]
+}
+```
+
+完整输出与逐字段解读见[端到端示例](./end-to-end.md)。
+
 常用 `policy` 字段：
 
 | 字段 | 默认值 | 作用 |
@@ -167,6 +181,8 @@ MCP 客户端通过 stdio 启动该命令后，可以调用 `breakdown_script`�
 
 ## 下一步
 
+- 看完整产物：[端到端示例](./end-to-end.md)
+- 选接入方式：[入口选型](./entry-guide.md)
 - 理解输出字段：[共享契约](../core-design/contracts.md)
 - 查看完整接口：[集成指南](../integrations/integration.md)
 - 处理长剧本：[窗口规划](../advanced/window-planning.md)
