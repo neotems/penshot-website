@@ -43,7 +43,8 @@ const copy = {
         ],
       },
     ],
-    copyright: '由 NeoPen 作者 维护 · 基于 Apache-2.0 许可证开源',
+    copyright:
+      '由 <a href="https://pengline.cn" target="_blank" rel="noopener noreferrer">NeoPen 作者</a> 维护 · 基于 Apache-2.0 许可证开源',
     status: 'Open source · 持续迭代中',
   },
   en: {
@@ -82,7 +83,8 @@ const copy = {
         ],
       },
     ],
-    copyright: 'Maintained by the NeoPen author · Open source under the Apache-2.0 License',
+    copyright:
+      'Maintained by the <a href="https://pengline.cn" target="_blank" rel="noopener noreferrer">NeoPen author</a> · Open source under the Apache-2.0 License',
     status: 'Open source · Actively developed',
   },
 };
@@ -140,7 +142,7 @@ export default function Footer(): JSX.Element {
 
         <div className="ps-footer__bottom">
           <span>
-            © {year} PenShot · {t.copyright}
+            © {year} PenShot · <span dangerouslySetInnerHTML={{__html: t.copyright}} />
           </span>
           <span>
             <i className="ps-footer__dot" />
