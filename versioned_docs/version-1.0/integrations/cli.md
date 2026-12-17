@@ -8,6 +8,13 @@ sidebar_position: 3
 
 PenShot 提供命令行工具，适合本地调试、脚本批处理与快速启动服务。CLI 与 SDK 共用同一套规划引擎与 `FilmPlan` 契约。
 
+## 使用场景
+
+- 需要在本地快速验证剧本分镜且不依赖任务队列时，使用 `penshot breakdown --sync`。
+- 需要后台批量处理多个剧本或文件时，使用 `breakdown`、`batch` 配合 `status` / `result` / `cancel`。
+- 需要启动 REST 或 MCP 服务时，使用 `serve-rest` 与 `serve`。
+- 需要查看队列与统计时，使用 `queue-status`。
+
 ## 安装与入口
 
 ```bash
@@ -254,6 +261,14 @@ PENSHOT_LLM__DEFAULT__MODEL_NAME=deepseek-chat
 | 结果文件缺少完整数据 | 加 `--verbose` |
 | REST 启动失败 | 安装 `penshot[rest]`，检查端口占用 |
 | 任务一直排队 | 用 `queue-status` 查看并发与队列 |
+
+## 注意事项与建议
+
+- `--sync` 与 `--wait` 互斥，只选一种模式；`-f` 与位置参数 `scripts` 也不能同时使用。
+- `--sync` 不依赖 LLM 配置、不走任务队列；默认模式与 `--wait` 使用任务运行时与 `ShotConfig`。
+- 顶层 `-v/--version` 是版本，`breakdown -v/--verbose` 是详细输出；结果文件默认只含前 3 个镜头预览，需要完整数据时加 `--verbose`。
+- CLI 失败时退出码为 1，错误信息为人类可读文本；需要机器消费时用 `-o` 输出 JSON，或改用 REST / SDK。
+- 文件路径相对于当前工作目录，建议在项目根目录执行；批量文件为 UTF-8，每行一个剧本，空行忽略、`#` 开头为注释。
 
 ## 相关文档
 

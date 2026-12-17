@@ -16,6 +16,13 @@ sidebar_position: 5
 
 For the external view see [Runtime Assembly](./runtime.md); for node semantics see [Workflow Nodes](./nodes.md).
 
+## Use Cases
+
+- When you need to know which ports plugins may use, inspect the `PortName` frozen port catalog.
+- When executing one planning use case synchronously, `CreateShotPlan` calls `PlanningEngine.plan()` and runs it via `ExecutionPort`.
+- When you need sequential execution without LangGraph, use `NativeCommunityPipeline`.
+- When you need to know where task result fields come from, see how response mapping converts `FilmPlan` into task results.
+
 ## Port Catalog
 
 `PortName` is the **frozen port set** the community promises to plugins; unregistered names are rejected.
@@ -92,3 +99,11 @@ Type chooses the action, severity decides escalation; config errors default to `
 | Unregistered port / unauthorized plugin port | Rejected at registration or resolution |
 | Incompatible legacy checkpoint fields | Falls back to the canonical view or rebuilds |
 | SQLite unavailable | Checkpoints degrade to memory |
+
+## Notes and Recommendations
+
+- A Stage returning `None` raises `CommunityPlanningError`, and an empty script raises `ValueError`; check for non-empty input before calling.
+- Port names must be registered in `PortName` first; unregistered port names or unauthorized plugin ports are rejected at registration / resolution time.
+- The Native pipeline has no node-level rollback or checkpoints; use LangGraph when audit or recovery is needed.
+- Output fixing reads the canonical aggregate root `domain.film_plan` first and only falls back to old checkpoint fields when it is missing; do not depend on legacy flat fields.
+- When SQLite is unavailable, checkpoints degrade to memory and cannot be recovered after a process restart; ensure the `data` directory is writable in production.

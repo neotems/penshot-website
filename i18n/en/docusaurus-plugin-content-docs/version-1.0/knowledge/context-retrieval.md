@@ -13,6 +13,13 @@ PenShot 1.0 Community Edition does not provide long-term memory or vector RAG. I
 
 External knowledge bases and long-term memory are injected by the Professional Edition or by plugins through `KnowledgePort` and `MemoryPort`.
 
+## Use Cases
+
+- When you need working memory and stage context within a single task, use short-term memory isolated by `script_id`.
+- When you need to recall scenes and characters of the current script, rely on `ScriptKnowledgeBase` local lexical retrieval.
+- When prompt generation should reference historical templates, use template recall in `PromptTemplateManager`.
+- When integrating an external knowledge base or vector retrieval, implement and inject `KnowledgePort` / `MemoryPort` through a plugin.
+
 ## Capability boundaries
 
 | Capability | Community Edition | Professional Edition |
@@ -180,6 +187,14 @@ def ports(self):
 | Can a vector store be used? | Inject one through `KnowledgePort`; the Community Edition does not include one |
 | Why are 0 templates recalled? | Check whether the templates have a `prompt` field and belong to the current `script_id` |
 | Is Chinese retrieval less effective? | Lexical retrieval depends on literal overlap; use vector retrieval in the Professional Edition |
+
+## Notes and Recommendations
+
+- The community edition provides no long-term memory or vector RAG; cross-script sharing and summary compression are Pro capabilities, so do not assume they are available in production.
+- The default ports are `EmptyKnowledge` / `NoOpMemory`; without injection, retrieval is a safe no-op that neither raises nor returns results.
+- The script knowledge base names directories by `sha256(script_id)[:24]`; writes and recalls must use the same `script_namespace()` convention.
+- Lexical recall relies on literal overlap, so Chinese retrieval is limited; inject a vector implementation via `KnowledgePort` when semantic recall is needed.
+- Template recall results are only injected as references and do not override generated results; do not alter the generated prompt body just to hit a template.
 
 ## Related implementation
 

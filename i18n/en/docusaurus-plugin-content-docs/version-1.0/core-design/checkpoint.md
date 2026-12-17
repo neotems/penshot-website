@@ -13,6 +13,13 @@ Recovery in 1.0 works at two layers:
 
 The two have different responsibilities and cannot replace each other.
 
+## Use Cases
+
+- When the same task needs to resume after a node failure, rely on LangGraph checkpoints to continue from the latest state.
+- When unfinished tasks need to be recovered after a service restart, use the task-level recovery endpoints (`pending-tasks` / `recover-tasks`).
+- When you need to control checkpoint storage location and retention count, configure `checkpoint_mode`, `checkpoint_dir`, and `max_checkpoints_per_script`.
+- When resuming after a human approval pause, checkpoints preserve the approval context.
+
 ## Checkpoint Modes
 
 `ShotConfig.checkpoint_mode` supports three values:
@@ -124,6 +131,15 @@ At service startup, `startup_with_recovery`:
 - Files are kept in reverse modification-time order, and older files are deleted.
 - WAL and SHM sidecar files are deleted along with them.
 - Files belonging to active instances are never deleted.
+
+## Notes and Recommendations
+
+- In production, explicitly use `sqlite`, or verify that `langgraph-checkpoint-sqlite` is installed and the directory is writable under `auto`; otherwise it silently falls back to memory and is lost on process exit.
+- Do not treat checkpoints as final deliverables: validation still runs after recovery, and `FilmPlan` remains the source of truth.
+- After upgrading versions or changing state structure, clean up old checkpoint files to avoid incompatible restores.
+- Set `max_checkpoints_per_script` reasonably and watch disk usage on long-running workloads; checkpoints of active tasks are never deleted.
+- `postgres_uri` is reserved and PostgreSQL is not supported in the current version; do not rely on it for persistence.
+- To resume across restarts, enable task-level recovery too (`startup_with_recovery` and the recovery endpoints); workflow checkpoints alone cannot re-queue tasks.
 
 ## Related Implementation
 

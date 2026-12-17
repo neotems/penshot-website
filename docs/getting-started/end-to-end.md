@@ -8,6 +8,12 @@ sidebar_position: 3
 
 本页用一段 30 秒剧本走完一次完整规划，重点看**输出长什么样**，以及每个字段在后续环节怎么用。
 
+## 使用场景
+
+- 第一次跑通 PenShot 时，用一段短剧本走完一次规划并对照输出节选理解各字段。
+- 需要确认下游如何消费 `shots`、`fragments`、`prompts` 与 `model_route_plan` 时，参考“怎么读这份输出”。
+- 需要从 Python SDK 切换到 CLI 或 REST 时，参考“换成其他入口”的命令示例。
+
 ## 输入剧本
 
 ```text
@@ -115,6 +121,14 @@ curl -X POST http://localhost:8000/api/v1/storyboard/sync \
 ```
 
 各入口的取舍见[入口选型](./entry-guide.md)。
+
+## 注意事项与建议
+
+- 示例中的 `model_route_plan` 与 `assets` 为演示节选，完整字段以[共享契约](../core-design/contracts.md)为准，不要照抄字段名到生产代码。
+- `language` 只约束解析与叙述输出；提示词是否英文由目标模型与适配层决定。
+- 社区版默认只输出声明式资产计划，需要静态锚点时显式启用文生图。
+- 切分点落在动作或语义边界，片段时长由 `max_fragment_duration` 与模型能力共同约束，不要假设固定秒数。
+- 切换入口（CLI / REST）时产物键保持一致，返回结构以入参 `language` 与目标模型为准。
 
 ## 下一步
 

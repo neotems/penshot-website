@@ -15,6 +15,13 @@ PenShot offers four integration paths that share the same planning engine and `F
 | CLI | Local debugging, batch processing | Optional task mode |
 | REST | Cross-language services | NeoTask |
 
+## Use Cases
+
+- When choosing between `penshot.plan()`, `PenshotFunction`, CLI, and REST, see the comparison table at the top.
+- When you need a contract-validated `FilmPlan` synchronously in Python, use the synchronous SDK.
+- When you need concurrency, batches, callbacks, cancellation, and recovery, use the async SDK `PenshotFunction`.
+- When integrating cross-language services or frontends, use the REST endpoints and handle errors per the status code table.
+
 ## Synchronous SDK: `penshot.plan()`
 
 ```python
@@ -257,6 +264,14 @@ Common `ShotConfig` fields:
 - `callback_url` is validated against SSRF; only safe targets are allowed.
 - API keys support `${ENV_VAR}` references, avoiding plaintext secrets in configuration.
 - Approval endpoints use `intervention_id` to prevent a stale response from overwriting a newer intervention.
+
+## Notes and Recommendations
+
+- `penshot.plan()` always takes the rule path (`enable_llm=False`) and needs no key; errors are raised as exceptions such as `ContractValidationError`, `CapabilityNegotiationError`, and `ValueError`.
+- Under NeoTask, changing concurrency at runtime with `set_max_concurrent()` raises `NotImplementedError`; set concurrency at construction time.
+- The REST `config` is sanitized by the server and `callback_url` goes through SSRF validation; do not try to modify infrastructure fields such as the checkpoint directory via `config`.
+- The approval endpoints use `intervention_id` to prevent stale responses from overriding a new intervention and return 409 on mismatch; missing tasks return 404 and invalid parameters return 400.
+- `get_task_result` returns `None` while a task is unfinished; use `wait_for_result` or `wait_for_result_async` when you need to block.
 
 ## Related documentation
 

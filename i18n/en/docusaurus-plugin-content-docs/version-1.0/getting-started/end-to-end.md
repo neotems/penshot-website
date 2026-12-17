@@ -8,6 +8,12 @@ sidebar_position: 3
 
 This page runs one full planning pass on a 30-second script and focuses on **what the output looks like** and how each field is consumed downstream.
 
+## Use Cases
+
+- When running PenShot for the first time, pass a short script through one planning pass and read the output excerpt field by field.
+- When confirming how downstream consumes `shots`, `fragments`, `prompts`, and `model_route_plan`, see "How to Read It".
+- When switching from the Python SDK to the CLI or REST, see the command examples under "Other Entry Points".
+
 ## Input Script
 
 ```text
@@ -115,6 +121,14 @@ curl -X POST http://localhost:8000/api/v1/storyboard/sync \
 ```
 
 See [Choosing an Entry Point](./entry-guide.md) for the trade-offs.
+
+## Notes and Recommendations
+
+- The `model_route_plan` and `assets` in this example are abridged for demonstration; refer to the [shared contract](../core-design/contracts.md) for full fields and do not copy field names into production code verbatim.
+- `language` only constrains parsing and narrative output; whether prompts are in English depends on the target model and the adapter layer.
+- By default, the community edition only outputs a declarative asset plan; enable image generation explicitly when static anchors are needed.
+- Split points fall on action or semantic boundaries, and fragment duration is jointly constrained by `max_fragment_duration` and model capabilities; do not assume a fixed number of seconds.
+- When switching entry points (CLI / REST), output keys stay consistent; the returned structure depends on the input `language` and the target model.
 
 ## Next Steps
 

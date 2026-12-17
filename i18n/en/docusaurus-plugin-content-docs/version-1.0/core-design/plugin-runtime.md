@@ -8,6 +8,13 @@ sidebar_position: 9
 
 This page covers the host view: how plugins are registered, validated, invoked, and closed. For authoring plugins see [Plugin Development](../integrations/plugins.md).
 
+## Use Cases
+
+- When the host needs to register, validate, and activate plugins, use `PluginRegistry` and manifest schema validation.
+- When invoking plugin capabilities or running `FilmPlan` enhancers by phase, the registry schedules and validates them uniformly.
+- When resolving ports provided by plugins, rely on the registry port resolution and permission checks.
+- When discovering installed plugins, use `discover_plugins` to read the `penshot.plugins` entry point group.
+
 ## Composition
 
 | Module | Responsibility |
@@ -124,3 +131,11 @@ Permissions must be declared in the manifest and granted by the host; both are r
 ## Concurrency and Isolation
 
 The registry takes no thread lock, so a single instance belongs to one thread or event loop. Enhancers run serially, a failing plugin never breaks other registrations, and plugins cannot read workflow internals.
+
+## Notes and Recommendations
+
+- The registry does not use thread locks; a single instance should be used within one thread or event loop to avoid concurrent registration and invocation.
+- Enhancers receive a deep-copied candidate plan and returning `None` means no change; if any enhancer raises, the whole enhancement aborts and leaves no partial modifications.
+- The revision number can only be incremented by the host; plugins must not rewrite `revision`, and enhanced results must pass contract validation again.
+- Permissions require both manifest declaration and host grant; unknown host permissions cause `PluginConfigurationError` at construction time.
+- A failed `startup()` rolls back registration, while a failed `shutdown()` only warns; release resources with `with PluginRegistry(...)` or an explicit `close()`.

@@ -8,6 +8,13 @@ sidebar_position: 4
 
 PenShot 的异步执行由 [NeoTask](https://task.helpenx.com/) 提供。它负责队列、并发、优先级、批次、取消、心跳、进度、人工审批挂起与进程重启后的任务恢复；PenShot 只负责一次规划工作流。
 
+## 使用场景
+
+- 需要队列、并发、优先级、批次、取消、心跳与进度时，使用 NeoTask 异步任务。
+- 需要人工审批挂起与进程重启后恢复时，依赖任务状态机与检查点。
+- 需要服务重启后继续未完成任务时，使用 `startup_with_recovery` 或手动恢复接口。
+- 需要多实例共享队列与状态时，把任务存储切到 Redis。
+
 ## 边界
 
 | 层 | 负责 |
@@ -308,6 +315,15 @@ NeoTask 不支持动态调整并发。`set_max_concurrent()` 在当前实现会�
 | 审批提交 409 | `intervention_id` 与当前干预不匹配 |
 | 回调未触发 | 检查 SSRF 校验与目标可达性 |
 | 无法调整并发 | NeoTask 不支持运行中调整 |
+
+## 注意事项与建议
+
+- 默认任务是 SQLite 存储（`data/neotask.db`）；需要 Redis 时显式传入 `storage_type="redis"` 与 `redis_url`。内存存储进程退出即丢失，无法跨进程恢复。
+- NeoTask 不支持运行中调整并发，`set_max_concurrent()` 会抛出 `NotImplementedError`，并发数须在构造任务工厂时确定。
+- 能力协商在提交前完成，失败会抛异常且任务不进入队列；提交后返回 `(script_id, task_id)`。
+- 审批提交返回 409 通常是 `intervention_id` 与当前干预不匹配；回调失败不改变任务最终状态，但会记录错误。
+- 恢复依赖任务存储与检查点，`startup_with_recovery` 只恢复 2 小时内仍可恢复的任务；社区版关闭 `enable_reclaimer`。
+- 任务级 `max_retries=1` 只是兜底重试，不替代工作流内部重试。
 
 ## 相关文档
 

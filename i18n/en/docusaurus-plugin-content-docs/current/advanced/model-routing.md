@@ -8,6 +8,13 @@ sidebar_position: 3
 
 Video models differ noticeably in duration, text rendering, character consistency, camera control, and aesthetic tendencies. Model routing's job is to **choose a more suitable model and generation mode for each fragment and output an explainable decision**.
 
+## Use Cases
+
+- When fragments contain text that must be rendered clearly (subtitles, signage), the `critical_text` rule routes them to a model with stronger text rendering first.
+- When multi-character long fragments need high character consistency, prefer a higher-consistency model and image-to-video mode.
+- When a fragment exceeds the default model's max duration, duration fallback selects a candidate model that can cover its length.
+- When you need to separate cinematic / realistic / anime styles or control first/last frames, match the target model through routing features and generation modes.
+
 ## Capability Registry
 
 Built-in models:
@@ -159,6 +166,14 @@ The model adapter is responsible for converting generic prompts into the target 
 | Duration was handled by fallback | Look for `duration_fallback` in `reason` |
 | Downstream cannot consume the output | Check whether both `model_route_plan` and `instructions` read the correct fields |
 | Style drift | Check whether `style_bias` extraction and `style_profile` agree |
+
+## Notes and Recommendations
+
+- Default rules are matched from highest to lowest `priority` and stop at the first hit; before adding a rule, make sure it does not shadow existing rules.
+- Rules that reference unregistered models are skipped; register custom models with `register_model()` before referencing them in `routing.rules`.
+- Image-to-video requires the target model to support `supports_image_to_video`; switching back to text-to-video clears `asset_ref`, `image_prompt`, and related fields.
+- When the target model `max_duration` is insufficient, duration fallback applies and records `duration_fallback:<model>` in `reason`; check `reason` first when debugging routing anomalies.
+- Routing is a deterministic step whose failures only warn and continue; however, an empty prompt makes the `route_model` node `FAILED`.
 
 ## Related Implementation
 

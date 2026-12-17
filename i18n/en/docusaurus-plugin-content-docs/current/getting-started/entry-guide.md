@@ -8,6 +8,12 @@ sidebar_position: 4
 
 All five entry points run the same planning logic and return the same `FilmPlan`; they differ in **how you call them and what task governance they add**.
 
+## Use Cases
+
+- When unsure whether to use the SDK, CLI, REST, MCP, or NeoTask, pick one via the table and three questions.
+- When deciding whether queuing is needed, who the caller is, and whether the LLM is needed, answer the three questions one by one.
+- When looking for typical deployment patterns, see the common combinations and anti-patterns.
+
 ## Pick One from the Table
 
 | Entry point | Best for | Returns | Extra dependency |
@@ -39,6 +45,14 @@ All five entry points run the same planning logic and return the same `FilmPlan`
 - Calling `penshot.plan()` inside a web request for long scripts: it blocks the worker; use async tasks instead.
 - Driving high-concurrency production jobs through the CLI: it targets humans and batch files, with no queue governance.
 - Hand-rolling polling for MCP: `get_task_status` and `get_task_result` already cover it.
+
+## Notes and Recommendations
+
+- All five entry points produce the same `FilmPlan`; differences are only in invocation and task governance, so upgrading or migrating entry points requires no downstream parsing changes.
+- Use a task entry point with the LLM configured when you need LLM semantic parsing; `penshot.plan()` always takes the rule path and needs no key.
+- REST async and `PenshotFunction` provide queue governance; prefer async for long-running / batch tasks instead of blocking synchronously.
+- MCP and task entry points require `penshot[task]`, REST requires `penshot[rest]`; install extras according to the entry point.
+- Use `scene_range` window planning consistently for long scripts instead of sending the whole script in one call.
 
 ## Next Steps
 

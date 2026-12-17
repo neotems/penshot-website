@@ -8,6 +8,13 @@ sidebar_position: 4
 
 Image-to-video models need a static first frame and then generate video from a motion prompt. First-frame quality directly determines whether character identity, composition, and scene stay stable, so PenShot splits the first frame into its own step instead of letting the model improvise.
 
+## Use Cases
+
+- When a fragment is routed as `image_to_video`, prepare the first-frame prompt, motion prompt, and first-frame instruction for the image-to-video model.
+- When character sheets or scene stills have been backfilled, use asset anchors to lock identity, wardrobe, and lighting in the first frame.
+- When you need to control the starting frame and what happens next separately, use `image_prompt` and `motion_prompt` respectively.
+- Before downstream video generation, fetch the first frame by `asset_ref`, or generate it from `image_prompt` when no asset exists.
+
 ## Two-Stage Generation
 
 <div class="mermaid">flowchart LR
@@ -127,6 +134,14 @@ Without assets, the first-frame prompt can still be generated independently, but
 - Text rendering still depends on the target model's capabilities; critical text is routed preferentially to models with stronger text rendering.
 - Complex actions, multi-person interaction, and rapid camera movement may still require manual selection.
 - The community edition does not provide first-frame quality scoring; this must be judged downstream or by a human.
+
+## Notes and Recommendations
+
+- The first frame only guarantees a consistent starting frame, not character identity stability across the whole video; critical identity depends on asset-anchor backfill and downstream spot checks.
+- The two-stage flow is enabled only when the route `mode` is `image_to_video` and the target model declares `supports_image_to_video=true`; otherwise it degrades to text-to-video and clears the first-frame fields.
+- The first-frame prompt is truncated at action cues and strips audio, voice-over, and other non-visual content, so fragment descriptions should provide a depictable static frame before the action begins.
+- Fragment duration must not exceed `max_duration` declared in the target model capabilities; text rendering quality still depends on the target model.
+- The community edition provides no first-frame quality scoring; first-frame and motion results need downstream or human review.
 
 ## Related Implementation
 

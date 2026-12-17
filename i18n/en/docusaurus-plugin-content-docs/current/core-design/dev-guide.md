@@ -8,6 +8,12 @@ sidebar_position: 7
 
 This page is for developers who need to modify PenShot source code or add extensions.
 
+## Use Cases
+
+- When you need to set up a local environment and run tests and quality checks.
+- When modifying contracts or adding business Stages, ports, or plugins, follow the corresponding change process.
+- When you need to comply with commit conventions and documentation sync requirements to keep changes auditable.
+
 ## Local Environment
 
 ```bash
@@ -162,6 +168,14 @@ Common log fields:
 - Commit by feature, and use Conventional Commits for commit messages.
 - Any contract, behavior, or interface change must be accompanied by documentation and changelog updates.
 - Before committing, at minimum run `ruff check`, `ruff format --check`, and the relevant tests.
+
+## Notes and Recommendations
+
+- `codegen` depends on `datamodel-code-generator`, which requires Python `>=3.11`, while runtime code still supports `>=3.10`; install the matching extra as needed.
+- Contract changes must follow "snapshot → `tools/sync_contracts.py` → generated bindings → contract tests → docs"; do not edit generated files by hand.
+- Broad exception catching in the adapter and workflow layers is intentional; do not remove it for the sake of tidiness. Business code may use `except Exception` for fault tolerance.
+- Before committing, run at least `ruff check`, `ruff format --check`, and the relevant tests; the coverage gate is 65%.
+- Mermaid diagrams in docs must be written as raw HTML `<div class="mermaid">…</div>`; contract, behavior, or interface changes must update docs and the changelog together.
 
 ## Related Documentation
 

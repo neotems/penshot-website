@@ -8,6 +8,13 @@ sidebar_position: 2
 
 PenShot's default strategy is to **declare assets only, not generate them**. Downstream systems can generate character turnarounds, prop stills, and scene anchors on demand, then backfill them through `asset_manifest`. This lets asset generation and storyboard planning evolve independently.
 
+## Use Cases
+
+- When handing character sheets, prop stills, and scene anchors to a downstream asset generation service, use the declarative asset plan (`plan` mode).
+- When downstream has already generated assets, backfill `asset_id` and `asset_ref` via `asset_manifest` so fragment prompts carry real references.
+- When you need to produce static anchors locally, explicitly enable the image generation configuration (`generated` mode).
+- When asset prompts must be corrected during human approval, use `EDIT_ASSET` to invalidate old references and rebuild the asset plan.
+
 ## Three Modes
 
 | Mode | Behavior |
@@ -176,6 +183,14 @@ for package in packages:
 2. Downstream generates only the necessary assets according to `usage`, avoiding wasteful full generation.
 3. After generation completes, construct an `asset_manifest` and backfill it.
 4. Downstream executes video generation according to fragment routing and `asset_ref`.
+
+## Notes and Recommendations
+
+- The default `plan` mode only outputs asset specs and prompts without calling any image generation API; all three modes cover static assets only and never video generation.
+- `resolve_ref` returns an empty string for assets that were not backfilled or failed to generate; downstream must handle this fallback and must not assume `asset_ref` always exists.
+- When backfilling, `bindings` may also be written as `assets`; when renaming via `asset_id_map`, resolution checks the mapped ID first and then falls back to the canonical ID.
+- After a manual `EDIT_ASSET`, the old `asset_ref` becomes invalid and the status returns to `pending`; downstream must not keep using the old reference.
+- Downstream should generate only the assets it needs based on `usage` to avoid wasteful full generation, then hand them off to video generation by `asset_ref`.
 
 ## Related Implementation
 

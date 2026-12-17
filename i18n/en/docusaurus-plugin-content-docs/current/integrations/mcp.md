@@ -8,6 +8,12 @@ sidebar_position: 2
 
 PenShot exposes an MCP service over stdio, so that MCP-capable clients can call the storyboard tools directly. The server is a lightweight JSON-RPC loop; all logs are written to `stderr` and never pollute the protocol output.
 
+## Use Cases
+
+- When calling storyboard tools directly from Claude Desktop, IDEs, or agents, use the MCP entry point.
+- When you need an immediate result from a single call, use `breakdown_script` with `wait=true`.
+- When you need to submit, poll, cancel, or inspect queue and statistics, use asynchronous mode with the task tools.
+
 ## Startup
 
 ```bash
@@ -186,6 +192,14 @@ Errors are returned as JSON-RPC `error` objects containing `code` and `message`.
 - Synchronous mode bypasses the queue, so there is no task status and no human approval context.
 - Tool parameter schemas are currently declared explicitly only for `breakdown_script`; other tools are treated as taking an empty object.
 - MCP does not handle streaming output; for long tasks, use asynchronous mode plus polling.
+
+## Notes and Recommendations
+
+- `penshot[task]` is required; tool parameter schemas are currently declared explicitly only for `breakdown_script`, while other tools accept an empty object.
+- Synchronous mode (`wait=true`) bypasses the queue, so there is no task status or human approval context; for long tasks use async mode with `get_task_status` / `get_task_result` polling.
+- All logs are written to `stderr`; if the client receives no response, first confirm the server process does not write ordinary logs to `stdout`.
+- MCP does not provide streaming output; a missing task returns `status: "not_found"`, and results may be empty while a task is unfinished.
+- When using a virtual environment, point the client `command` at the `penshot` executable inside that environment.
 
 ## Related implementation
 

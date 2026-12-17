@@ -8,6 +8,13 @@ sidebar_position: 3
 
 PenShot provides a command line tool suited to local debugging, scripted batch processing, and quick service startup. The CLI and the SDK share the same planning engine and `FilmPlan` contract.
 
+## Use Cases
+
+- When you need to quickly validate a script breakdown locally without a task queue, use `penshot breakdown --sync`.
+- When processing multiple scripts or files in the background, use `breakdown` and `batch` with `status` / `result` / `cancel`.
+- When starting the REST or MCP service, use `serve-rest` and `serve`.
+- When inspecting the queue and statistics, use `queue-status`.
+
 ## Installation and entry points
 
 ```bash
@@ -254,6 +261,14 @@ PENSHOT_LLM__DEFAULT__MODEL_NAME=deepseek-chat
 | The result file lacks full data | Add `--verbose` |
 | REST fails to start | Install `penshot[rest]` and check for port conflicts |
 | Tasks keep queuing | Use `queue-status` to inspect concurrency and the queue |
+
+## Notes and Recommendations
+
+- `--sync` and `--wait` are mutually exclusive; pick only one mode. `-f` and positional `scripts` also cannot be used together.
+- `--sync` needs no LLM configuration and bypasses the task queue; the default mode and `--wait` use the task runtime and `ShotConfig`.
+- Top-level `-v/--version` prints the version, while `breakdown -v/--verbose` enables verbose output; the output file contains only the first 3 shots as a preview by default, so add `--verbose` for full data.
+- CLI failures exit with code 1 and messages are human-readable; for machine consumption use `-o` to write JSON or switch to REST/SDK.
+- File paths are relative to the current working directory, so run from the project root; batch files are UTF-8 with one script per line, ignoring blank lines and lines starting with `#`.
 
 ## Related documentation
 

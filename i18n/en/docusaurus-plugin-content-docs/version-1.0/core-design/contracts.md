@@ -8,6 +8,13 @@ sidebar_position: 2
 
 `FilmPlan` is PenShot's single delivery contract for downstream consumers. Every entry point—synchronous SDK, async tasks, REST, MCP—ultimately produces the same structure. The 1.0 contract version is `schema_version: "1.0"`, independent of the package version.
 
+## Use Cases
+
+- When downstream needs to parse storyboard results in a unified structure, use `FilmPlan` 1.0 as the single delivery contract.
+- When you need to validate field-level constraints and referential integrity, use schema validation and production semantic validation.
+- When extending the contract, write additional data into the `extensions` namespace instead of adding core fields.
+- When modifying the contract, follow the "snapshot → generated bindings → contract tests → docs" flow.
+
 ## Top-level structure
 
 | Field | Type | Description |
@@ -238,6 +245,14 @@ The following example omits some nested details; the contract snapshot is the so
   "extensions": {}
 }
 ```
+
+## Notes and Recommendations
+
+- All models use `extra: forbid`; new fields can only go into `extensions`, and core fields must not be moved into the extension namespace.
+- To change the contract, follow update snapshot → generate bindings → run contract tests → update docs; do not edit generated files by hand.
+- Fragments must be contiguous after sorting by `start_seconds`, with a `1e-9` tolerance for time comparison; keep custom validation consistent.
+- Referential integrity covers scripts, storyboards, shots, fragments, prompts, and extension references; duplicate stable identifiers are rejected.
+- Plugin extensions should use reverse-domain names or `penshot.plugins.<plugin_id>` to avoid conflicts with `penshot.workflow` / `penshot.splitter`.
 
 ## Related implementation
 

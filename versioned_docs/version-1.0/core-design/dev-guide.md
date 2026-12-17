@@ -8,6 +8,12 @@ sidebar_position: 7
 
 本页面向需要修改 PenShot 源码或新增扩展的开发者。
 
+## 使用场景
+
+- 需要在本地搭建开发环境并运行测试与质量检查时，按本页命令执行。
+- 需要修改契约、新增业务 Stage、端口或插件时，遵循对应的变更流程。
+- 需要遵守提交规范与文档同步要求，保证变更可审计。
+
 ## 本地环境
 
 ```bash
@@ -162,6 +168,14 @@ python tools/sync_contracts.py
 - 按功能分次提交，提交信息使用 Conventional Commits。
 - 契约、行为或接口变更必须同步更新文档与更新日志。
 - 提交前至少运行 `ruff check`、`ruff format --check` 与相关测试。
+
+## 注意事项与建议
+
+- `codegen` 依赖 `datamodel-code-generator`，要求 Python `>=3.11`；运行时代码仍支持 `>=3.10`，按需安装对应 extra。
+- 修改契约必须按「快照 → `tools/sync_contracts.py` → 生成绑定 → 契约测试 → 文档」执行，不要手改生成文件。
+- 接入层与工作流层的宽异常捕获是有意设计，不要为了“整洁”移除；业务代码允许 `except Exception` 做容错。
+- 提交前至少运行 `ruff check`、`ruff format --check` 与相关测试，覆盖率门禁为 65%。
+- 文档中的 Mermaid 图必须写成 `<div class="mermaid">…</div>` 原始 HTML；契约、行为或接口变更需同步文档与更新日志。
 
 ## 相关文档
 

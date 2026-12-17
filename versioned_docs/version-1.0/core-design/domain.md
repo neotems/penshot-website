@@ -8,6 +8,13 @@ sidebar_position: 3
 
 `core/domain` 是 1.0 最稳定的一层：不依赖 LangGraph、FastAPI、NeoTask 或任何智能体实现，只定义规划所需的策略、值对象、阶段、任务状态与工作流词表。它被 `agents`、`harness`、`engine` 与 `adapters` 共同引用。
 
+## 使用场景
+
+- 调用方需要理解或传入规划参数时，使用 `PlanningPolicy` 与 `PlanningRequest`。
+- 需要按场景索引截取长剧本时，使用 `SceneRange` 值对象。
+- 需要上报任务进度或引用阶段顺序时，使用 `PlanStage` 与 `STAGE_SPECS`。
+- 需要跨层共享任务状态或工作流词表时，使用 `core/domain` 中不依赖框架的枚举。
+
 ## 规划策略
 
 `PlanningPolicy` 是外部调用方唯一需要理解的规划参数集合。
@@ -158,6 +165,14 @@ sidebar_position: 3
 - 词表不包含业务实现，只有名称与语义。
 - `PlanningPolicy` 不承载服务端基础设施配置；检查点目录、数据库连接等属于 `ShotConfig`。
 - 领域层变更必须同步契约、文档与 `tests/architecture`。
+
+## 注意事项与建议
+
+- `PlanningPolicy` 构造时立即校验约束并抛 `ValueError`，不需要在业务代码里重复校验。
+- `PlanningPolicy` 不承载基础设施配置；检查点目录、数据库连接等应放在 `ShotConfig`。
+- `SceneRange` 索引基于整本剧本解析后的场景列表，且 `id_prefix` 不能超过 16 字符。
+- `core` 不反向依赖任何实现层；领域层变更必须同步契约、文档与 `tests/architecture`。
+- 新增常量优先进 `core/constants`，不要在各模块内散落魔法数字。
 
 ## 相关实现
 

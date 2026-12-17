@@ -8,6 +8,13 @@ sidebar_position: 1
 
 窗口规划解决“剧本太长，一次调用超出模型上下文或成本预算”的问题。1.0 按**解析后的场景索引**截取窗口，而不是按原始文本行号切分。
 
+## 使用场景
+
+- 剧本太长、一次调用超出模型上下文或成本预算时，按解析后的场景索引截取窗口处理。
+- 需要连续处理多个窗口并保持衔接时，为每个窗口设置 `id_prefix` 并传入 `continuity_context`。
+- 需要大批量窗口调用时，依赖 `scene_range` 或 `continuity_context` 自动走 Native 快速路径，或显式指定 `pipeline="native"`。
+- 窗口处理完成后，需要确认实际覆盖范围时，读取 `FilmPlan.extensions["penshot.window"]`。
+
 ## 基本用法
 
 ```python
@@ -140,6 +147,14 @@ window_2 = penshot.plan(
 3. 为每个窗口设置唯一 `id_prefix`。
 4. 把上一窗口末尾状态传入 `continuity_context`。
 5. 合并后检查片段 ID、时间轴与引用是否冲突。
+
+## 注意事项与建议
+
+- 窗口规划要求剧本包含显式场景标题；缺少标题会直接报错，需改为整本规划或先补标题。
+- 索引基于整本剧本解析后的 `scenes` 列表而不是原始文本行号，`start_index` 从 0 开始。
+- 每个窗口必须设置唯一 `id_prefix`（最长 16 字符、不能含空白），避免 `shot_001` / `frag_001` 在合并时冲突。
+- 社区版不提供自动切分与跨窗口合并的调度器；窗口边界、`continuity_context` 传递与结果合并都由调用方负责。
+- 合并后检查片段 ID、时间轴与引用是否冲突，并用 `extensions["penshot.window"]` 校验覆盖范围。
 
 ## 相关实现
 

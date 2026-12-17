@@ -15,6 +15,13 @@ PenShot 提供四种接入方式，共享同一套规划引擎与 `FilmPlan` 契
 | CLI | 本地调试、批处理 | 可选任务模式 |
 | REST | 跨语言服务 | NeoTask |
 
+## 使用场景
+
+- 需要在 `penshot.plan()`、`PenshotFunction`、CLI 或 REST 之间选择接入方式时，参考顶部对比表。
+- 需要在 Python 中同步拿到契约化 `FilmPlan` 时，使用同步 SDK。
+- 需要并发、批次、回调、取消与恢复时，使用异步 SDK `PenshotFunction`。
+- 需要跨语言服务或前端对接时，使用 REST 接口，并按错误码表处理异常。
+
 ## 同步 SDK：`penshot.plan()`
 
 ```python
@@ -257,6 +264,14 @@ agent = create_penshot_agent(
 - `callback_url` 经过 SSRF 校验，只允许安全目标。
 - API Key 支持 `${ENV_VAR}` 引用，避免明文写入配置。
 - 审批接口使用 `intervention_id` 防止旧响应覆盖新干预。
+
+## 注意事项与建议
+
+- `penshot.plan()` 固定走规则路径（`enable_llm=False`）且不需要密钥；错误以 `ContractValidationError`、`CapabilityNegotiationError`、`ValueError` 等异常抛出。
+- NeoTask 下运行中调用 `set_max_concurrent()` 会抛出 `NotImplementedError`，并发数应在构造时确定。
+- REST 的 `config` 会被服务端清洗，`callback_url` 经 SSRF 校验；不要试图通过 `config` 修改检查点目录等基础设施字段。
+- 审批接口使用 `intervention_id` 防止旧响应覆盖新干预，不匹配时返回 409；任务不存在返回 404，参数非法返回 400。
+- 任务未完成时 `get_task_result` 返回 `None`，需要阻塞等待时使用 `wait_for_result` 或 `wait_for_result_async`。
 
 ## 相关文档
 

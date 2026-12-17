@@ -8,6 +8,13 @@ sidebar_position: 4
 
 PenShot's asynchronous execution is provided by [NeoTask](https://task.helpenx.com/). It handles the queue, concurrency, priority, batches, cancellation, heartbeats, progress, suspension for human approval, and task recovery after a process restart; PenShot is responsible only for a single planning workflow.
 
+## Use Cases
+
+- When you need queuing, concurrency, priorities, batches, cancellation, heartbeats, and progress, use NeoTask async tasks.
+- When you need human approval suspension and recovery after a process restart, rely on the task state machine and checkpoints.
+- When unfinished tasks must continue after a service restart, use `startup_with_recovery` or the manual recovery methods.
+- When multiple instances must share queues and state, switch task storage to Redis.
+
 ## Boundaries
 
 | Layer | Responsibility |
@@ -308,6 +315,15 @@ The internal `TaskPoolConfig` also enables:
 | Approval submission returns 409 | The `intervention_id` does not match the current intervention |
 | Callbacks are not triggered | Check SSRF validation and target reachability |
 | Concurrency cannot be adjusted | NeoTask does not support runtime adjustments |
+
+## Notes and Recommendations
+
+- Tasks use SQLite storage by default (`data/neotask.db`); pass `storage_type="redis"` and `redis_url` explicitly for Redis. Memory storage is lost on process exit and cannot recover across processes.
+- NeoTask does not support runtime concurrency changes; `set_max_concurrent()` raises `NotImplementedError`, so set concurrency when constructing the task factory.
+- Capability negotiation completes before submission; failure raises an exception and the task never enters the queue. Submission returns `(script_id, task_id)`.
+- An approval submission returning 409 usually means `intervention_id` does not match the current intervention; callback failures do not change the final task state but are recorded as errors.
+- Recovery depends on task storage and checkpoints; `startup_with_recovery` only recovers tasks within 2 hours that are still recoverable, and `enable_reclaimer` is disabled in the community edition.
+- The task-level `max_retries=1` is only a fallback retry and does not replace retries inside the workflow.
 
 ## Related documentation
 

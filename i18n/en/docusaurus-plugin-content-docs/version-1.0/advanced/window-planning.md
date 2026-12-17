@@ -8,6 +8,13 @@ sidebar_position: 1
 
 Window planning solves the problem of "the script is too long for a single call, exceeding the model context or the cost budget". 1.0 slices windows by the **parsed scene index**, rather than splitting by raw text line numbers.
 
+## Use Cases
+
+- When a script is too long for one call due to context or cost budget, slice windows by the parsed scene index.
+- When processing multiple windows in sequence and keeping continuity, set `id_prefix` for each window and pass `continuity_context`.
+- For large batches of window calls, rely on `scene_range` or `continuity_context` to auto-select the Native fast path, or specify `pipeline="native"` explicitly.
+- After processing windows, read `FilmPlan.extensions["penshot.window"]` to confirm the actual coverage.
+
 ## Basic Usage
 
 ```python
@@ -140,6 +147,14 @@ The community edition does not provide a scheduler that "automatically splits an
 3. Set a unique `id_prefix` for each window.
 4. Pass the end state of the previous window into `continuity_context`.
 5. After merging, check fragment IDs, the timeline, and references for conflicts.
+
+## Notes and Recommendations
+
+- Window planning requires the script to contain explicit scene headings; without them it raises an error and you must plan the full script or add headings first.
+- Indexes are based on the `scenes` list parsed from the whole script, not on raw text line numbers, and `start_index` starts from 0.
+- Each window must set a unique `id_prefix` (at most 16 characters, no whitespace) to avoid `shot_001` / `frag_001` collisions when merging.
+- The community edition provides no automatic splitting or cross-window merge scheduler; window boundaries, `continuity_context` passing, and result merging are the caller responsibility.
+- After merging, check fragment IDs, timeline, and references for conflicts, and verify coverage with `extensions["penshot.window"]`.
 
 ## Related Implementation
 

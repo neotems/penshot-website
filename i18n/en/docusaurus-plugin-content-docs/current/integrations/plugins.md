@@ -8,6 +8,12 @@ sidebar_position: 3
 
 Plugins are the main extension mechanism in 1.0. The goal: **provide capabilities, replace ports, enhance `FilmPlan` or wrap Stages without modifying core code.**
 
+## Use Cases
+
+- When you need to provide capabilities, replace ports, enhance `FilmPlan`, or wrap Stages without editing core code, write a plugin.
+- When you need to validate or supplement the contract before delivery (such as style consistency), use an `after`-phase enhancer.
+- When you need custom knowledge, memory, cache, or model adapter implementations, use a port provider.
+
 ## What plugins can do
 
 | Extension point | Purpose |
@@ -271,6 +277,15 @@ Recommended tests:
 | Cannot start tasks directly | Task governance belongs to the host |
 | Cannot change the semantics of core fields | May only supplement or adjust fields that are allowed to change |
 | `after` phase failures propagate | The host never keeps partial modifications |
+
+## Notes and Recommendations
+
+- Permissions must be declared in the manifest and granted by the host when constructing `PluginRegistry`; both are required, and unauthorized calls raise `PluginPermissionError`.
+- Enhancers receive a deep-copied candidate plan and must return `FilmPlan` or `None`; an exception aborts the enhancement without keeping partial modifications, and the revision number is maintained by the host.
+- Enhanced results still pass contract validation; plugins cannot bypass schema or semantic validation, nor change the semantics of core fields.
+- Port names must be registered `PortName` values, otherwise they are treated as not provided; `stage_factory` must return a non-null object covering all required methods.
+- Plugins that fail to load are skipped with a warning, and discovery performs no permission grants; `api_version` in compatibility uses PEP 440 range expressions.
+- Plugins cannot access the workflow, task manager, or checkpointer directly; they can only use services injected through `PluginServices`.
 
 ## Related implementation
 

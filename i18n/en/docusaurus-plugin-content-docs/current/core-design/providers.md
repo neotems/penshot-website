@@ -16,6 +16,13 @@ sidebar_position: 7
 | `providers/model_adapter/` | Model capabilities, routing, prompt adaptation, first frame |
 | `providers/assets/` | Asset planning, generation, and backfill validation |
 
+## Use Cases
+
+- When choosing an LLM provider and configuring keys, timeouts, and retries, use the client factory in `providers/llm`.
+- When caching LLM results or replacing the cache implementation, use `LLMCache` / `AdaptiveLLMCache` or inject a custom `CachePort`.
+- When explicitly generating static character, scene, and prop assets, enable the image generation configuration.
+- When using a private model gateway, going fully offline, or customizing model capabilities, see the injection and selection guidance.
+
 ## LLM
 
 | Provider | Client |
@@ -94,3 +101,12 @@ See [Model Routing](../advanced/model-routing.md), [First Frame and Image-to-Vid
 - Keys never reach logs or persistence; a masked placeholder reads back as empty.
 - Outbound addresses such as `callback_url` go through SSRF validation.
 - Image generation is off by default to avoid unintended spend.
+
+## Notes and Recommendations
+
+- Inject keys only through environment variables or trusted config; do not put `${ENV_VAR}` references in external request parameters, as they are rejected.
+- Keys are never written to logs or persistence, and reading back a masked placeholder yields an empty value; do not use the read-back value to verify configuration.
+- For private gateways, prefer custom `base_url` and `api_key`, and only replace `model_adapter` when the protocol truly differs.
+- For fully offline deployments, set `enable_llm=False` and disable image generation to guarantee no outbound calls.
+- External callback addresses are SSRF-validated; confirm the target is publicly reachable and avoid blocking the main flow.
+- After changing model routing or provider configuration, validate on a small sample script before opening up batch tasks.

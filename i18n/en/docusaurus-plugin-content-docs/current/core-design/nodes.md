@@ -8,6 +8,13 @@ sidebar_position: 3
 
 The LangGraph workflow consists of **12 nodes**: 8 business nodes, 3 control nodes (human, error, loop), and 1 output node. Nodes are routed through the `PipelineState` returned by decision functions or by node name.
 
+## Use Cases
+
+- When you need to understand the execution order and conditional edges of the LangGraph workflow from `parse_script` to `generate_output`, see the graph structure.
+- When investigating why a node retried, repaired, or escalated to a human, check that node decision table.
+- When adjusting loop and retry limits, refer to each node limits and the global loop limit.
+- When adding or replacing node behavior, combine `StageFactoryPort` with the workflow support components.
+
 ## Graph structure
 
 <div class="mermaid">flowchart LR
@@ -215,6 +222,14 @@ The LangGraph workflow consists of **12 nodes**: 8 business nodes, 3 control nod
 - When a node exceeds its limit, the shot and fragment nodes switch to human intervention, while other nodes switch to error handling.
 - When the global loop exceeds its limit, the result is `FAILED` directly.
 - Continuity repair has an additional limit of 3 repair retries.
+
+## Notes and Recommendations
+
+- Loop and retry limits differ per node; when tuning, refer to the Loop and retry limits table rather than raising them globally.
+- `route_model` is a deterministic step; failures only warn and continue, but an empty prompt causes `FAILED`, so ensure prompts are non-empty upstream.
+- Quality audit and continuity check are the entry points of the repair loop; the `NEEDS_REPAIR` / `NEEDS_HUMAN` thresholds directly determine rerun cost.
+- The global loop limit is `max_total_loops × 2`, with a warning at 80%; do not bypass `loop_check` to stack loops on your own.
+- The human, error, and loop control nodes handle convergence; when a node exceeds its limit, shot / fragment nodes escalate to human and the rest go to error handling.
 
 ## Related implementation
 

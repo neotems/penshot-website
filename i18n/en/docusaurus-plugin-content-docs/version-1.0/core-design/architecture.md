@@ -8,6 +8,12 @@ sidebar_position: 1
 
 1.0 has two architectural goals: **keep the planning core independent of any transport**, and **extend through ports and plugins instead of editing core code**.
 
+## Use Cases
+
+- When you need to understand module boundaries and dependency direction to decide where a change belongs.
+- When choosing between the sync and async entry paths, or between the LangGraph and Native orchestrations.
+- When planning extension points, confirming they go through ports and plugins rather than editing core code.
+
 ## Layered Structure
 
 <div class="mermaid">flowchart TB
@@ -121,3 +127,11 @@ Both paths emit the same contract; only task governance and compatibility views 
 - Port resolution order: **explicit injection > plugin > community default**. See [Runtime Assembly](./runtime.md).
 - Knowledge, memory, cache, and model adapter all ship with empty or in-memory defaults; the core install needs no external storage.
 - Extension points: implement `PlanningEngine`, provide ports, wrap stages through `StageFactoryPort`, declare capabilities, or register `FilmPlan` enhancers. See [Plugin Development](../integrations/plugins.md).
+
+## Notes and Recommendations
+
+- `core` does not import `engine` / `agents` / `adapters`; reverse dependencies are caught by architecture tests, so check dependency direction before editing code.
+- LangGraph suits full planning that needs audit and recovery, while Native suits window planning and cross-round continuity; `auto` chooses automatically based on window / cross-round context.
+- Port resolution priority is fixed as explicit injection > plugin > community default; do not mix two sets of default implementations in the same runtime.
+- Knowledge, memory, cache, and model adapters default to empty or in-memory implementations; production persistence requires explicitly injected ports.
+- Both entry paths ultimately produce the same `FilmPlan` contract; the difference is only task governance and compatibility views, so do not duplicate planning logic for different transports.

@@ -8,6 +8,13 @@ sidebar_position: 3
 
 官方镜像以 `penshot serve-rest` 作为入口，内置 `full` 依赖组，默认监听 `0.0.0.0:8000`，以非 root 用户 `appuser` 运行。
 
+## 使用场景
+
+- 需要快速以容器方式启动 REST 服务，并希望带健康检查与资源限制时，使用 Compose。
+- 需要保留任务数据库、检查点与输出时，挂载数据卷或使用 `--env-file`。
+- 需要把任务存储切到 Redis 时，启用 `task-redis` profile 并在应用侧显式配置。
+- 需要在网关层终止 TLS 并保护 `/api/v1` 时，参考反向代理与安全建议。
+
 ## 使用 Compose
 
 ```bash
@@ -120,3 +127,11 @@ docker build -t penshot:1.0.0 .
 ```
 
 镜像分为 builder 与 runner 两阶段：builder 预编译 `full` 依赖，runner 仅安装 wheel 并以非 root 用户运行。
+
+## 注意事项与建议
+
+- 镜像内置 `full` 依赖组并以非 root 用户 `appuser` 运行；默认任务存储仍是 SQLite，仅启动 Redis 容器不会切换存储。
+- 要让任务使用 Redis，除启用 `task-redis` profile 外，还需在应用组合根显式传入 `storage_type="redis"` 与 `redis_url`。
+- 不挂载数据卷时，容器重建会丢失任务数据库、检查点与输出；需要保留时挂载 `/app/data` 或使用 `--env-file`。
+- 生产环境不要使用默认 Redis 密码（`penshot-redis`），也不要把 `.env` 提交到版本库。
+- 建议在网关层终止 TLS，仅向受信调用方暴露 `/api/v1`；`callback_url` 会经过 SSRF 校验。

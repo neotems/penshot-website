@@ -15,6 +15,13 @@ sidebar_position: 6
 
 The mode is not a hard switch: when an LLM call fails, the implementation falls back to rules; the `penshot.plan()` synchronous entry always uses the rule path.
 
+## Use Cases
+
+- When you need to parse a script, plan shots, split fragments, generate prompts, or audit quality, call the corresponding business agent.
+- Enable `AgentMode.LLM` for complex semantics; use `AgentMode.RULE` for offline, reproducible results.
+- When the LLM is not configured or a call fails, rely on fallback strategies to revert to the rule implementation automatically.
+- When you need to replace the behavior of a stage, wrap it through `StageFactoryPort` rather than editing agent internals.
+
 ## Agent overview
 
 | Agent | Input | Output | LLM implementation | Rule implementation |
@@ -154,6 +161,14 @@ Fallback is not a silent failure: warnings are logged and reflected in the quali
 - Replacing a stage: wrap the Stage created by `CommunityEngine` through `StageFactoryPort`.
 - Adding a large model: extend `providers` and the `AgentMode.LLM` implementation first, rather than modifying the rule implementation.
 - Do not construct `FilmPlan` or read/write checkpoints directly inside an agent.
+
+## Notes and Recommendations
+
+- Agents only process input and return models; they do not call workflows directly, write `FilmPlan`, access task queues, or import `adapters`, so keep these boundaries when extending.
+- The synchronous `penshot.plan()` entry point always uses the rule path; use a task entry point with the LLM configured when you need LLM semantic parsing.
+- Fallbacks are not silent failures: LLM call exceptions, JSON parse failures, AI splitting or audit failures all revert to rule implementations and record warnings in the quality report.
+- LLM shot planning may produce shots outside the duration range and needs duration enhancement and validation; the rule implementation is more conservative and stable.
+- Do not construct `FilmPlan` or read/write checkpoints inside agents; new agents should provide both LLM and rule implementations plus a factory.
 
 ## Related implementation
 

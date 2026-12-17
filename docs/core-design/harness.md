@@ -14,6 +14,13 @@ sidebar_position: 8
 | `harness/human/` | 人工决策模型、转换器与增强上下文 |
 | `harness/security/` | 环境变量引用、请求配置清洗、SSRF 防护 |
 
+## 使用场景
+
+- 适配层需要在请求入口设置 `script_id`、`user_id`、`session_id` 上下文时，使用 `harness/context`。
+- 需要把控制台输入、英文缩写或中文短语统一为七种标准决策时，使用 `HumanDecisionConverter`。
+- 需要约束外部请求提交的 `ShotConfig` 时，依赖请求配置清洗重置基础设施字段。
+- 需要校验 `callback_url` 等出站地址时，依赖 SSRF 防护的静态校验与 DNS 校验。
+
 ## 请求上下文
 
 `shot_context.py` 只依赖标准库 `contextvars`，含 `script_id_ctx`、`user_id_ctx`、`session_id_ctx`。
@@ -102,3 +109,12 @@ sidebar_position: 8
 | 人工输入未知 | 默认 `CONTINUE` 并告警 |
 | 超时后选择重试 | 判定非法，回退继续 |
 | 观测导出器抛异常 | 宿主记录并继续 |
+
+## 注意事项与建议
+
+- `ObservabilityExporterPort` 实现必须快速返回且不得抛异常，耗时或阻塞逻辑应放到后台队列，避免拖慢主流程。
+- 人工输入为未知值时默认 `CONTINUE` 并告警，接入侧应校验输入枚举，避免误操作被静默放过。
+- 非受信配置中的 `${VAR}` 与非法变量名会被直接拒绝；不要把外部请求内容当作受信配置载入。
+- 回调地址统一经过 SSRF 校验，部署时应避免依赖内网域名回调。
+- 超时后的重试选择属于非法输入并回退继续，编排侧不要假设超时后一定会重试。
+- 新增端口实现时应保持默认空实现（如 `NoOpObservabilityExporter`）可用，便于测试与最小部署。

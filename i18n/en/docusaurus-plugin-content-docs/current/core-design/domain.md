@@ -8,6 +8,13 @@ sidebar_position: 3
 
 `core/domain` is the most stable layer in 1.0: it does not depend on LangGraph, FastAPI, NeoTask, or any agent implementation, and only defines the policies, value objects, stages, task states, and workflow vocabulary required for planning. It is referenced by `agents`, `harness`, `engine`, and `adapters`.
 
+## Use Cases
+
+- When callers need to understand or pass planning parameters, use `PlanningPolicy` and `PlanningRequest`.
+- When you need to slice a long script by scene index, use the `SceneRange` value object.
+- When reporting task progress or referencing stage order, use `PlanStage` and `STAGE_SPECS`.
+- When sharing task states or workflow vocabulary across layers, use the framework-independent enums in `core/domain`.
+
 ## Planning policy
 
 `PlanningPolicy` is the only set of planning parameters that external callers need to understand.
@@ -158,6 +165,14 @@ New constants should go into the constant library first; keep local constants on
 - The vocabulary does not contain business implementations, only names and semantics.
 - `PlanningPolicy` does not carry server-side infrastructure configuration; checkpoint directories, database connections, and similar settings belong to `ShotConfig`.
 - Changes to the domain layer must be synchronized with contracts, documentation, and `tests/architecture`.
+
+## Notes and Recommendations
+
+- `PlanningPolicy` validates constraints on construction and immediately raises `ValueError`, so there is no need to repeat validation in business code.
+- `PlanningPolicy` carries no infrastructure configuration; checkpoint directories, database connections, etc. belong in `ShotConfig`.
+- `SceneRange` indexes are based on the parsed scene list of the whole script, and `id_prefix` must not exceed 16 characters.
+- `core` does not depend on any implementation layer; domain changes must be synchronized with contracts, docs, and `tests/architecture`.
+- Put new constants in `core/constants` first rather than scattering magic numbers across modules.
 
 ## Related implementation
 

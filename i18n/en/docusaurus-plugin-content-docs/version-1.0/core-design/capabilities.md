@@ -8,6 +8,13 @@ sidebar_position: 4
 
 A "capability" is a stable commitment between the host and plugins in PenShot: the caller declares "what capability I need", and the runtime resolves "who provides it and which version" before execution actually begins. It is different from ports and Stages — a port describes "which implementation is depended on", a Stage describes "how execution happens", and a capability describes "whether a given feature can be provided".
 
+## Use Cases
+
+- Declare `required_capabilities` in a request so the runtime resolves who provides them and which version before execution.
+- When a plugin provides a capability, capability declaration, manifest, and host grant must all be satisfied.
+- When you need to audit who was actually used, inspect `runtime.capability_resolution`.
+- When aligning capabilities with Stages, refer to the community base capability table and the `STAGE_SPECS` mapping.
+
 ## Three concepts
 
 | Concept | Question it answers | Example |
@@ -233,6 +240,14 @@ If range matching is needed in the future, it should be extended at the port lay
 | A plugin capability is not matched | Check registry authorization and the manifest declaration |
 | A community capability is not matched | Confirm that the capability is in `COMMUNITY_CAPABILITIES` |
 | Need to confirm the final provider | Check `runtime.capability_resolution` |
+
+## Notes and Recommendations
+
+- Capability IDs must start with a lowercase letter and contain a dot; versions are matched as exact strings, so `@1.0` does not match `1.1`.
+- Plugin capabilities must match the manifest declaration and the host must grant the corresponding permission in `PluginRegistry`, otherwise the capability handler is never invoked.
+- Missing or incompatible capabilities fail before a task enters the queue; handling `CapabilityNegotiationError` at submission time is more reliable.
+- Plugin-provided capabilities take precedence over community implementations; verify the version before delegating to a plugin so that an `@1.0` requirement does not unexpectedly fall back to the community implementation.
+- Adding a community capability requires updating the Stage mapping, capability declarations, and documentation together; audit who was actually used via `runtime.capability_resolution`.
 
 ## Related implementation
 

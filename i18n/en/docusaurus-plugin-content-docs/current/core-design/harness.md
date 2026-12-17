@@ -14,6 +14,13 @@ sidebar_position: 8
 | `harness/human/` | Human decision models, converters, enhanced context |
 | `harness/security/` | Environment references, config sanitization, SSRF protection |
 
+## Use Cases
+
+- When the adapter layer needs to set `script_id`, `user_id`, and `session_id` context at the request entry, use `harness/context`.
+- When console input, English abbreviations, or Chinese phrases must be normalized into seven standard decisions, use `HumanDecisionConverter`.
+- When you need to constrain the `ShotConfig` submitted by external requests, rely on config sanitization to reset infrastructure fields.
+- When validating outbound addresses such as `callback_url`, rely on the static and DNS checks in SSRF protection.
+
 ## Request Context
 
 `shot_context.py` depends only on the standard `contextvars` module and exposes `script_id_ctx`, `user_id_ctx`, and `session_id_ctx`.
@@ -102,3 +109,12 @@ Do not disable SSRF checks just to make a callback work. Use `host_allowlist` or
 | Unknown human input | Defaults to `CONTINUE` with a warning |
 | Retry chosen after timeout | Invalid, falls back to continue |
 | Exporter raises | Host logs and continues |
+
+## Notes and Recommendations
+
+- `ObservabilityExporterPort` implementations must return quickly and never raise; move slow or blocking work to a background queue so the main flow is not slowed down.
+- Unknown human input defaults to `CONTINUE` with a warning; validate input enums on the caller side so unexpected actions are not silently accepted.
+- `${VAR}` references and invalid variable names in untrusted config are rejected outright; never load external request content as trusted config.
+- Callback addresses go through SSRF validation, so avoid relying on internal-network callback domains.
+- Choosing retry after timeout is invalid and falls back to continue; orchestration code must not assume a timeout always leads to a retry.
+- When adding a new port implementation, keep the default no-op implementation (such as `NoOpObservabilityExporter`) working for tests and minimal deployments.

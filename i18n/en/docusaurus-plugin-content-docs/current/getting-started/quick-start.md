@@ -8,6 +8,13 @@ sidebar_position: 2
 
 This page gives you the shortest path: install, configure, invoke, and see `FilmPlan`.
 
+## Use Cases
+
+- When installing PenShot for the first time and running the minimal example, start with requirements, installation, and LLM configuration.
+- When you need a `FilmPlan` directly in Python, use the synchronous SDK `penshot.plan()`.
+- When you need queuing, concurrency, batches, or cancellation, use the async task SDK `PenshotFunction`.
+- When calling from the command line, an HTTP service, or an MCP client, see the CLI, REST, and MCP sections.
+
 ## Requirements
 
 - Python `>=3.10`
@@ -178,6 +185,14 @@ penshot serve
 ```
 
 After the MCP client starts this command over stdio, it can call the seven tools `breakdown_script`, `get_task_status`, `get_task_result`, `cancel_task`, `list_tasks`, `get_queue_status`, and `get_stats`.
+
+## Notes and Recommendations
+
+- `penshot.plan()` always takes the rule path and needs no LLM key; only task / REST / MCP entry points use the LLM configuration in `ShotConfig`.
+- Manage keys via environment variables or `.env`; priority is environment variables > YAML > defaults, and never hard-code keys.
+- Install optional dependencies as needed; REST and async tasks fail to start when the corresponding extra is missing.
+- The fragment duration and prompt length constraints in `policy` are validated against each other; invalid combinations raise immediately.
+- Tasks use SQLite storage by default; for Redis, explicitly pass `storage_type="redis"` and `redis_url`.
 
 ## Next steps
 

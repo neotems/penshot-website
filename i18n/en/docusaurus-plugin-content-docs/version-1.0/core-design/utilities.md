@@ -8,6 +8,12 @@ sidebar_position: 11
 
 `utils` and the top-level `logger` provide infrastructure reused across layers. They contain no storyboard business rules and do not depend on `agents`, `engine`, or `adapters`.
 
+## Use Cases
+
+- When you need a unified log format, file output, and level control, use `logger`.
+- When you need shared environment loading, path resolution, object conversion, hashing, and string counting across modules, use `utils`.
+- When you need to centralize business constants, paths, and serialization to avoid scattered magic numbers and relative paths.
+
 ## Logging
 
 `penshot/logger.py` provides the unified logging entry point:
@@ -155,6 +161,14 @@ Redis is used only when Redis task storage is selected; the default task storage
 | Paths always go through `PathResolver` | Avoid relative paths that depend on the cwd |
 | Use Pydantic for serialization contracts | Do not use `obj_utils` as a substitute for contract validation |
 | Utility functions remain stateless | Use an explicit class or port when state is required |
+
+## Notes and Recommendations
+
+- The utilities are mainly for legacy view compatibility, log serialization, and test fixtures, not contract assembly; contract assembly must go through the projection functions in `workflow_film_plan`.
+- Do not use `obj_utils` as a substitute for contract validation; serialize contracts with Pydantic.
+- `.env` does not override existing environment variables by default; whether `${VAR}` is expanded depends on the harness trusted context, so do not rely on it in untrusted requests.
+- Always resolve paths through `PathResolver` to avoid relative paths depending on cwd; put business constants in `core/constants` rather than adding business thresholds in the utilities layer.
+- Redis is used only when Redis task storage is explicitly selected; the default task storage is SQLite. Secrets are masked in logs and summaries, but still never log them intentionally.
 
 ## Related implementation
 

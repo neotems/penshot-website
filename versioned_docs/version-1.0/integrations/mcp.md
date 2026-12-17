@@ -8,6 +8,12 @@ sidebar_position: 2
 
 PenShot 通过 stdio 暴露 MCP 服务，让支持 MCP 的客户端直接调用分镜工具。服务端是一个轻量 JSON-RPC 循环，日志全部写入 `stderr`，不会污染协议输出。
 
+## 使用场景
+
+- 在 Claude Desktop、IDE 或 Agent 中直接调用分镜工具时，使用 MCP 入口。
+- 需要一次调用立即拿到结果时，使用 `breakdown_script` 的 `wait=true` 同步模式。
+- 需要提交、轮询、取消或查看队列与统计时，使用异步模式配合任务工具。
+
 ## 启动
 
 ```bash
@@ -186,6 +192,14 @@ penshot serve
 - 同步模式绕过队列，因此没有任务状态与人工审批上下文。
 - 工具参数 schema 目前只对 `breakdown_script` 显式声明，其他工具按空对象处理。
 - MCP 不负责流式输出；长任务建议使用异步模式 + 轮询。
+
+## 注意事项与建议
+
+- 需要安装 `penshot[task]`；工具参数 schema 目前只对 `breakdown_script` 显式声明，其他工具按空对象处理。
+- 同步模式（`wait=true`）绕过队列，没有任务状态与人工审批上下文；长任务建议用异步模式配合 `get_task_status` / `get_task_result` 轮询。
+- 所有日志写入 `stderr`；客户端收不到响应时，先确认服务进程没有把普通日志写到 `stdout`。
+- MCP 不负责流式输出；任务不存在时返回 `status: "not_found"`，未完成时结果可能为空。
+- 使用虚拟环境时，客户端配置中的 `command` 需指向虚拟环境里的 `penshot` 可执行文件。
 
 ## 相关实现
 

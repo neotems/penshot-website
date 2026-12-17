@@ -8,6 +8,13 @@ sidebar_position: 6
 
 `CommunityRuntime` is the composition root of the community edition. It assembles call parameters, port implementations, plugins, and executors into a single executable planning use case.
 
+## Use Cases
+
+- When you need to understand how ports, capabilities, and engines are assembled into one executable planning run, see the `CommunityRuntime` assembly flow.
+- When replacing port implementations in tests or private deployments, use explicit injection.
+- When declaring capability requirements in a request and auditing the final provider, use capability negotiation and `capability_resolution`.
+- When choosing between LangGraph and Native or injecting a custom executor, see engine selection and executors.
+
 ## Assembly Flow
 
 <div class="mermaid">flowchart TB
@@ -143,6 +150,14 @@ runtime_plan = plan(
     required_capabilities=["script.parse.basic"],
 )
 ```
+
+## Notes and Recommendations
+
+- Port resolution priority is fixed as explicit injection > plugin > community default; explicit injection suits testing and private deployments.
+- Capability requirements with `@version` are matched exactly; after the community implementation bumps its version, old `@1.0` requirements will fail, so check them when upgrading dependencies.
+- `checkpoint_store` defaults to SQLite and degrades to memory when unavailable; make sure the directory is writable in production.
+- Synchronous `penshot.plan()` always takes the rule path (`enable_llm=False`) and needs no key; use a task entry point when you need LLM semantic parsing.
+- When a plugin provides `stage_factory`, the built-in Stage is constructed first and then wrapped; the returned object must be non-null and implement all required methods.
 
 ## Related Implementation
 

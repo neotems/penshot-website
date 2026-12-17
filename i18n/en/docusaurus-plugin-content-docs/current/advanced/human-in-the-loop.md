@@ -8,6 +8,13 @@ sidebar_position: 5
 
 When quality review, continuity repair, or error handling cannot converge automatically, the workflow enters the human intervention node. Human intervention in 1.0 is not "interrupting the script" but **pausing the task, waiting for a structured decision, and then routing according to that decision**.
 
+## Use Cases
+
+- When quality audit, continuity repair, or error handling cannot converge automatically, pause the workflow and wait for a structured decision.
+- Use `interactive` for local debugging to choose decisions in the console, and `callback` when embedding into your own system.
+- Use `auto` for automated tests or unattended scenarios to decide automatically by default policy.
+- When async tasks need human gatekeeping, read the approval context and submit decisions through the REST approval endpoints.
+
 ## Three Modes
 
 `ShotConfig.human_intervention_mode`:
@@ -173,6 +180,14 @@ The human node allows only one decision by default, preventing an endless human 
 - Asset prompts need manual adjustment.
 - Error handling requires business judgment.
 - Production environments need human sign-off on key fragments.
+
+## Notes and Recommendations
+
+- `interactive` mode relies on console input and is only suitable for local debugging and single-machine deployments; use `auto` for unattended scenarios and `callback` when embedding into a system.
+- Approval timeout is treated as `CONTINUE`, which may auto-release a pending decision when nobody is present; set a longer timeout or keep staff on duty for critical steps.
+- Submitting an approval requires the current `intervention_id`, otherwise 409 is returned; do not cache and reuse old intervention IDs.
+- `ABORT` is terminal and takes precedence over loop limits; `EDIT_ASSET` invalidates the old `asset_ref` and returns the asset to `pending`, so it must be regenerated.
+- The human node allows only one decision by default to avoid infinite manual loops; multi-round gatekeeping should be orchestrated at the business layer.
 
 ## Related Implementation
 

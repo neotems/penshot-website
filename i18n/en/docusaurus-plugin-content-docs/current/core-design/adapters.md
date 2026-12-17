@@ -8,6 +8,13 @@ sidebar_position: 10
 
 `adapters` converts external protocols into internal calls and holds no storyboard business rules. Its job is always four steps: **parse the request, set context, choose sync or task execution, map the response**.
 
+## Use Cases
+
+- When introducing a new protocol or client, reuse the sync facade or the task factory instead of copying execution logic.
+- When exposing storyboard capabilities over REST, rely on ingress governance (config sanitization, SSRF checks, language validation) to protect the service.
+- When you need async tasks, human approval, recovery, and queue governance, go through the NeoTask adapter.
+- When switching among Python scripts, the CLI, and editor agents, pick the matching transport.
+
 ## Composition
 
 | Subdirectory | Responsibility |
@@ -93,3 +100,11 @@ Human protocol: the task enters `waiting` when the workflow asks for a decision,
 - No storyboard rules, no direct `FilmPlan` mutation, only view mapping.
 - Never bypass contract validation; external config must pass harness sanitization.
 - New transports should reuse `CommunityRuntime` or `TaskFactory` instead of copying execution logic.
+
+## Notes and Recommendations
+
+- The synchronous SDK fixes `enable_llm=False` and does no config sanitization, so it is only for trusted callers; expose REST / MCP externally instead.
+- Callbacks are saved only after SSRF validation, and callback failures do not change task state; in production, restrict callback targets to trusted addresses.
+- Redis task storage is not the default; you must explicitly pass `storage_type="redis"` and `redis_url`, and merely starting a Redis container does not switch storage.
+- Error shapes differ across entry points (exceptions, error codes, JSON-RPC error); parse them uniformly via the error mapping table to avoid misjudging success / failure.
+- New transports should reuse `CommunityRuntime` or `TaskFactory` rather than bypassing contract validation or copying execution logic.

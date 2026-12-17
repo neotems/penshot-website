@@ -16,6 +16,13 @@ sidebar_position: 5
 
 对外装配视角见[运行时装配](./runtime.md)，节点语义见[工作流节点](./nodes.md)。
 
+## 使用场景
+
+- 需要了解插件可以使用哪些端口时，查看 `PortName` 冻结端口目录。
+- 需要同步执行一次规划用例时，由 `CreateShotPlan` 调用 `PlanningEngine.plan()` 并经 `ExecutionPort` 执行。
+- 需要不依赖 LangGraph 的顺序执行时，使用 `NativeCommunityPipeline`。
+- 需要查看任务结果各字段来源时，参考响应映射把 `FilmPlan` 转换为任务结果的方式。
+
 ## 端口目录
 
 `PortName` 是社区承诺给插件的**冻结端口集合**，未登记的端口名会被拒绝。
@@ -92,3 +99,11 @@ sidebar_position: 5
 | 端口名未登记 / 插件端口未授权 | 注册或解析期拒绝 |
 | 旧 checkpoint 字段不兼容 | 回退规范视图或重建 |
 | SQLite 不可用 | 检查点降级内存 |
+
+## 注意事项与建议
+
+- Stage 返回 `None` 会抛 `CommunityPlanningError`，空剧本抛 `ValueError`；调用前先做输入非空检查。
+- 端口名必须先在 `PortName` 登记，未登记的端口名或未授权的插件端口会在注册 / 解析期被拒绝。
+- Native 流水线没有节点级回滚与检查点；需要审计或恢复时使用 LangGraph。
+- 输出修复优先读规范聚合根 `domain.film_plan`，只在缺失时才回退旧 checkpoint 字段；不要依赖遗留扁平字段。
+- SQLite 不可用时检查点会降级为内存，进程重启后无法恢复，生产环境应确保 `data` 目录可写。

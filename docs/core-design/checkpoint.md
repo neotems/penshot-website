@@ -13,6 +13,13 @@ sidebar_position: 5
 
 两者职责不同，不能互相替代。
 
+## 使用场景
+
+- 同一任务在节点异常后需要断点续跑时，依赖 LangGraph 检查点从最近状态继续。
+- 服务重启后需要恢复未完成任务时，使用任务级恢复接口（`pending-tasks` / `recover-tasks`）。
+- 需要控制检查点存储位置与保留数量时，配置 `checkpoint_mode`、`checkpoint_dir` 与 `max_checkpoints_per_script`。
+- 人工审批暂停后恢复时，依赖检查点保存审批上下文。
+
 ## 检查点模式
 
 `ShotConfig.checkpoint_mode` 支持三种取值：
@@ -124,6 +131,15 @@ REST 提供任务恢复接口：
 - 按修改时间倒序保留，删除更旧的文件。
 - WAL 与 SHM 旁文件会一并删除。
 - 活跃实例对应的文件永不删除。
+
+## 注意事项与建议
+
+- 生产环境显式使用 `sqlite` 或确认 `auto` 下 `langgraph-checkpoint-sqlite` 已安装且目录可写，否则会静默降级到内存，进程退出即丢失。
+- 不要把检查点当作最终交付物：恢复后仍会重新执行必要校验，交付结果以 `FilmPlan` 为准。
+- 升级版本或修改状态结构后建议清理旧检查点文件，避免旧结构不兼容导致恢复失败。
+- 合理设置 `max_checkpoints_per_script`，长跑任务过多时定期关注磁盘占用；活跃任务的检查点文件不会被清理。
+- `postgres_uri` 为预留字段，当前版本不支持 PostgreSQL，不要依赖它做持久化。
+- 需要跨重启继续任务时，同时启用任务级恢复（`startup_with_recovery` 与恢复接口），单靠工作流检查点不足以重新排队。
 
 ## 相关实现
 

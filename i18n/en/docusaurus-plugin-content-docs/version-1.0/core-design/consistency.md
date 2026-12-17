@@ -8,6 +8,13 @@ sidebar_position: 4
 
 Consistency is not a one-time validation but a constraint that runs through shots, fragments, prompts, and downstream assets. 1.0 enforces it with two mechanisms: the **quality gate** finds structural problems, and **continuity checks** handle cross-fragment transitions, sending fixable issues back to the stage they came from.
 
+## Use Cases
+
+- When you need to judge structural issues after planning, inspect the quality gate score and verdict from `audit_quality`.
+- When you need to check character, scene, action, style, time, and prop continuity across fragments, inspect the `continuity_check` results.
+- When repairable issues must be fixed at their source stage, rely on the repair loop to send them back to the shot, fragment, or prompt stage.
+- When tuning policy based on issues, refer to the tuning suggestions to adjust `max_fragment_duration`, `prompt_length_min`, and similar parameters.
+
 ## Quality Gate
 
 Quality review runs in the `audit_quality` node. Its input is the prompt and fragment sequence, and its output is scores, status, and violations.
@@ -161,6 +168,14 @@ Characters in the contract must match the parsing result. If shot planning finds
 | Characters are frequently inconsistent | Improve character descriptions and appearance anchors, and reduce ambiguous titles |
 | Continuity repair repeats | Check whether scene changes in the script lack transitions, or lower expectations for automatic repair |
 | The review loop is exhausted | Distinguish "auto-fixable" from "structural" issues, and avoid repeatedly retrying structural problems |
+
+## Notes and Recommendations
+
+- Continuity checks and quality review both depend on stable character, scene and prop anchors; the more specific the script descriptions, the fewer false positives and repeated repairs.
+- Fix root causes first (add descriptions, fill scene transitions) rather than only raising the loop limit; structural issues will not disappear through retries.
+- Distinguish "auto-fixable" from "structural" issues to avoid exhausting the review loop on structural problems.
+- Rule-based review and continuity checks do not depend on an LLM and are reproducible; when LLM enhancement fails the rule results still stand, so do not fail the task on that basis.
+- When adjusting fragment duration and prompt length thresholds in `policy`, watch the dimension scores in the quality report at the same time.
 
 ## Related Implementation
 

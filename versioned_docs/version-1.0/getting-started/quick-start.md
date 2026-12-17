@@ -8,6 +8,13 @@ sidebar_position: 2
 
 本页给出一条最短路径：安装、配置、调用、看到 `FilmPlan`。
 
+## 使用场景
+
+- 第一次安装 PenShot 并跑通最小示例时，从环境要求、安装与配置 LLM 开始。
+- 需要在 Python 中直接拿到 `FilmPlan` 时，使用同步 SDK 的 `penshot.plan()`。
+- 需要排队、并发、批次或取消时，使用异步任务 SDK `PenshotFunction`。
+- 需要通过命令行、HTTP 服务或 MCP 客户端调用时，参考对应的 CLI、REST 与 MCP 章节。
+
 ## 环境要求
 
 - Python `>=3.10`
@@ -178,6 +185,14 @@ penshot serve
 ```
 
 MCP 客户端通过 stdio 启动该命令后，可以调用 `breakdown_script`、`get_task_status`、`get_task_result`、`cancel_task`、`list_tasks`、`get_queue_status`、`get_stats` 七个工具。
+
+## 注意事项与建议
+
+- `penshot.plan()` 固定走规则路径、不需要 LLM 密钥；只有任务 / REST / MCP 入口才使用 `ShotConfig` 中的 LLM 配置。
+- 密钥通过环境变量或 `.env` 管理，优先级为环境变量 > YAML > 默认值，不要把密钥写进代码。
+- 按需安装可选依赖；缺少对应 extra 时 REST 与异步任务会启动失败。
+- `policy` 中的片段时长与提示词长度约束会互相校验，非法组合会立即抛错。
+- 任务默认使用 SQLite 存储；需要 Redis 时显式传入 `storage_type="redis"` 与 `redis_url`。
 
 ## 下一步
 

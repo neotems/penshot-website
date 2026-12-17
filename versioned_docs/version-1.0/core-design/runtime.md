@@ -8,6 +8,13 @@ sidebar_position: 6
 
 `CommunityRuntime` 是社区版的组合根。它把调用参数、端口实现、插件与执行器装配成一次可执行的规划用例。
 
+## 使用场景
+
+- 需要理解端口、能力与引擎如何装配成一次可执行规划时，查看 `CommunityRuntime` 装配流程。
+- 需要在测试或私有部署中替换端口实现时，使用显式注入。
+- 需要在请求中声明能力要求并审计最终提供方时，使用能力协商与 `capability_resolution`。
+- 需要在 LangGraph 与 Native 之间选择或显式注入执行器时，参考引擎选择与执行器章节。
+
 ## 装配流程
 
 <div class="mermaid">flowchart TB
@@ -143,6 +150,14 @@ runtime_plan = plan(
     required_capabilities=["script.parse.basic"],
 )
 ```
+
+## 注意事项与建议
+
+- 端口解析优先级固定为「显式注入 > 插件 > 社区默认」，显式注入适合测试与私有部署。
+- 能力要求带 `@version` 表示精确匹配；社区升级版本后旧的 `@1.0` 要求会失败，升级依赖要同步检查。
+- `checkpoint_store` 默认 SQLite、不可用时降级内存；生产环境注意保证可写目录。
+- 同步 `penshot.plan()` 固定走规则路径（`enable_llm=False`）、不需要密钥；需要 LLM 语义解析用任务入口。
+- 插件提供 `stage_factory` 时先构造内置 Stage 再包装，返回对象必须非空且具备全部必需方法。
 
 ## 相关实现
 

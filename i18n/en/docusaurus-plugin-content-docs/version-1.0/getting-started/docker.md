@@ -8,6 +8,13 @@ sidebar_position: 3
 
 The official image uses `penshot serve-rest` as its entry point, bundles the `full` dependency group, listens on `0.0.0.0:8000` by default, and runs as the non-root user `appuser`.
 
+## Use Cases
+
+- When you want to run the REST service in containers quickly with health checks and resource limits, use Compose.
+- When you need to keep the task database, checkpoints, and outputs, mount a volume or use `--env-file`.
+- When you need Redis task storage, enable the `task-redis` profile and configure it explicitly on the application side.
+- When terminating TLS at the gateway and protecting `/api/v1`, follow the reverse-proxy and security guidance.
+
 ## Using Compose
 
 ```bash
@@ -120,3 +127,11 @@ docker build -t penshot:1.0.0 .
 ```
 
 The image has two stages, builder and runner: the builder pre-compiles the `full` dependencies, and the runner only installs the wheel and runs as a non-root user.
+
+## Notes and Recommendations
+
+- The image bundles the `full` dependency group and runs as the non-root user `appuser`; default task storage is still SQLite, and merely starting a Redis container does not switch storage.
+- To make tasks use Redis, besides enabling the `task-redis` profile, explicitly pass `storage_type="redis"` and `redis_url` in the application composition root.
+- Without a mounted volume, container recreation loses the task database, checkpoints, and outputs; mount `/app/data` or use `--env-file` when you need to keep them.
+- Do not use the default Redis password (`penshot-redis`) in production, and never commit `.env` to version control.
+- Terminate TLS at the gateway and expose `/api/v1` only to trusted callers; `callback_url` goes through SSRF validation.
