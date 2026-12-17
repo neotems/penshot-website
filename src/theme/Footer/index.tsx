@@ -43,7 +43,7 @@ const copy = {
         ],
       },
     ],
-    copyright: 'Apache-2.0 License · Built with LangGraph',
+    copyright: '由 NeoPen 作者 维护 · 基于 Apache-2.0 许可证开源',
     status: 'Open source · 持续迭代中',
   },
   en: {
@@ -82,7 +82,7 @@ const copy = {
         ],
       },
     ],
-    copyright: 'Apache-2.0 License · Built with LangGraph',
+    copyright: 'Maintained by the NeoPen author · Open source under the Apache-2.0 License',
     status: 'Open source · Actively developed',
   },
 };
