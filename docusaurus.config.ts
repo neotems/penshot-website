@@ -137,6 +137,10 @@ const config: Config = {
           items: [
 			{label: 'HelpenX Hub', href: 'https://helpenx.com/'},
 			{label: 'NeoTask SDK', href: 'https://task.helpenx.com/'},
+			{
+              label: 'Shared Contracts',
+              href: 'https://contracts.helpenx.com/',
+            },
             {label: 'Docker Hub', href: 'https://hub.docker.com/r/neotems/penshot'},
             {label: '技术博客', href: 'https://pengline.cn'},
             {
@@ -144,7 +148,7 @@ const config: Config = {
               href: 'https://github.com/neopen/story-shot-agent/releases',
             },
             {
-              label: '社区',
+              label: '社区交流',
               href: 'https://github.com/neopen/story-shot-agent/discussions',
             },
             
