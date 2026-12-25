@@ -7,17 +7,13 @@
     "message": "PenShot",
     "description": "The alt text of navbar logo"
   },
-  "item.label.首页": {
-    "message": "Home",
-    "description": "Navbar item with label 首页"
-  },
   "item.label.功能": {
     "message": "Features",
     "description": "Navbar item with label 功能"
   },
-  "item.label.工作流程": {
+  "item.label.流程": {
     "message": "Workflow",
-    "description": "Navbar item with label 工作流程"
+    "description": "Navbar item with label 流程"
   },
   "item.label.集成": {
     "message": "Integrations",
@@ -35,28 +31,36 @@
     "message": "Ecosystem",
     "description": "Navbar item with label 生态"
   },
-  "item.label.社区": {
-    "message": "Community",
-    "description": "Navbar item with label 社区"
+  "item.label.HelpenX Hub": {
+    "message": "HelpenX Hub",
+    "description": "Navbar item with label HelpenX Hub"
   },
-  "item.label.更新日志": {
-    "message": "Changelog",
-    "description": "Navbar item with label 更新日志"
+  "item.label.NeoTask SDK": {
+    "message": "NeoTask SDK",
+    "description": "Navbar item with label NeoTask SDK"
   },
-  "item.label.HelpEnx Hub（星阵万象）": {
-    "message": "HelpEnx Hub",
-    "description": "Navbar item with label HelpEnx Hub（星阵万象）"
+  "item.label.Shared Contracts": {
+    "message": "Shared Contracts",
+    "description": "Navbar item with label Shared Contracts"
+  },
+  "item.label.Docker Hub": {
+    "message": "Docker Hub",
+    "description": "Navbar item with label Docker Hub"
   },
   "item.label.技术博客": {
     "message": "Blog",
     "description": "Navbar item with label 技术博客"
   },
+  "item.label.更新日志": {
+    "message": "Changelog",
+    "description": "Navbar item with label 更新日志"
+  },
+  "item.label.社区交流": {
+    "message": "Community",
+    "description": "Navbar item with label 社区交流"
+  },
   "item.label.PyPI": {
     "message": "PyPI",
     "description": "Navbar item with label PyPI"
-  },
-  "item.label.Docker Hub": {
-    "message": "Docker Hub",
-    "description": "Navbar item with label Docker Hub"
   }
 }
